@@ -31,6 +31,8 @@ partial class Panel : Window
     static int Main(string[] args)
     {
         using var mutex = new System.Threading.Mutex(true, @"Local\NowLootDesktop", out var first);
+        // This mostly static overlay runs alongside a GPU-heavy game.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         app.Resources = new ResourceDictionary { Source = new Uri("/NowLoot;component/Theme.xaml", UriKind.Relative) };
         if (args.Contains("--smoke")) return Smoke(app);
@@ -207,4 +209,5 @@ partial class Panel : Window
         timer.Tick += (_, _) => { timer.Stop(); if (win.IsVisible) win.Close(); }; timer.Start();
     }
 }
+
 
