@@ -12,7 +12,7 @@ namespace NowLoot;
 public record Item(int ItemId, string Text, string? Name, decimal? CurrentPrice);
 public record League(string Value, bool IsCurrent, string BaseCurrencyApiId);
 public record Pick(string Name, int Count = 1, int? Tribute = null, bool Rare = false, int? Level = null, int? Quality = null, bool Corrupted = false);
-public record Reward(Pick Pick, decimal Chance = 100, decimal Cost = 0, string Route = "", bool Icon = false, bool CountKnown = true);
+public record Reward(Pick Pick, decimal Chance = 100, decimal Cost = 0, string Route = "", bool Icon = false, bool CountKnown = true, bool Approximate = false);
 public record Run(string League, DateTime Session, string Name, DateTime End, decimal Minutes, decimal Income, decimal Cost, string Notes)
 {
     public decimal Profit => Income - Cost;
@@ -62,7 +62,7 @@ public static class Disk
 public class Market
 {
     public static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = 16000000 };
-    static Market() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("NowLoot/0.2.1");
+    static Market() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("NowLoot/0.2.2");
     public const string Url = "https://api.poe2scout.com/poe2/Leagues";
     public DateTime Updated { get; set; }
     public string League { get; set; } = "";

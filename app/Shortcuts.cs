@@ -51,10 +51,10 @@ partial class Panel
             if (spots.Count == 0) { Popup(L("Цена неизвестна", "Unknown price")); return; }
             var focus = spots.OrderBy(x => Math.Abs(x.Box.X + area.X - pointer.X) + Math.Abs(x.Box.Y + area.Y - pointer.Y)).First();
             var r = focus.Reward;
-            if (r.Pick.Tribute != null || spots.Count > 1)
+            if (ritualDetected || r.Pick.Tribute != null || spots.Count > 1)
             {
-                tab = spots.Any(x => x.Reward.Pick.Tribute != null) ? 2 : spots.All(x => !x.Text) ? 5 : 1;
-                Present(tab, spots); Draw(); ShowLabels(area, spots);
+                tab = ritualDetected || spots.Any(x => x.Reward.Pick.Tribute != null) ? 2 : spots.All(x => !x.Text) ? 5 : 1;
+                Present(tab, spots); Draw(); ShowLabels(area, spots); return;
             }
             else { tab = 0; pick = r.Pick; notice = ""; Draw(); }
             var value = r.CountKnown ? Money(Known(r)) : Money(market.Price(r.Pick)) + L(" за шт.", " each");
@@ -64,5 +64,7 @@ partial class Panel
         finally { Opacity = s.Alpha; reading = false; }
     }
 }
+
+
 
 

@@ -1,0 +1,97 @@
+using System.Drawing;
+namespace NowLoot;
+
+sealed partial class Vision
+{
+    public (double X, double Y, double Step)? GoldGrid()
+    {
+        bool Gold(int i) { int p = pixels[i]; return ((p >> 16) & 255) > 110 && ((p >> 8) & 255) > 68 && (p & 255) < 90; }
+        var runs = new List<(int X, int Y, int Size)>();
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                int start = x;
+                while (x < width && Gold(y * width + x)) x++;
+                if (x - start is >= 32 and <= 115) runs.Add((start, y, x - start));
+            }
+        }
+        var points = runs.Where(r => r.Y + 24 < height && Enumerable.Range(2, 20).Count(k => Gold((r.Y + k) * width + r.X) || Gold((r.Y + k) * width + r.X + 1)) >= 15).Take(300).ToList();
+        foreach (var a in points)
+        {
+            var col = points.Where(b => Math.Abs(a.X - b.X) < 3 && Math.Abs(a.Size - b.Size) < 4 && b.Y >= a.Y).OrderBy(p => p.Y).ToList();
+            if (col.Count < 4) continue;
+            var far = col.Last();
+            int rows = (int)Math.Round((far.Y - a.Y) / (a.Size * 1.08));
+            if (rows is < 3 or > 9) continue;
+            var step = (far.Y - a.Y) / (double)rows;
+            if (step < a.Size || step > a.Size * 1.18) continue;
+            if (points.Count(p => Math.Abs(p.Y - a.Y) <= 2 && Math.Abs(p.X - a.X - step) < 3) == 0) continue;
+            if (col.Count(p => Math.Abs((p.Y - a.Y) / step - Math.Round((p.Y - a.Y) / step)) < .05) < 4) continue;
+            return (a.X - step * .04, a.Y - step * .04, step);
+        }
+        return null;
+    }
+    public byte[] GearPrint(Rectangle box)
+    {
+        var print = new List<byte>();
+        for (int y = 0; y < 12; y++) for (int x = 0; x < 10; x++)
+        {
+            int r = 0, g = 0, b = 0, n = 0;
+            for (int j = box.Y + y * box.Height / 12; j < box.Y + (y + 1) * box.Height / 12; j++)
+                for (int i = box.X + x * box.Width / 10; i < box.X + (x + 1) * box.Width / 10; i++)
+                {
+                    int p = pixels[j * width + i], a = (int)((uint)p >> 24);
+                    r += ((p >> 16) & 255) * a; g += ((p >> 8) & 255) * a; b += (p & 255) * a + 30 * (255 - a); n++;
+                }
+            print.Add((byte)(r / n / 2040)); print.Add((byte)(g / n / 2040)); print.Add((byte)(b / n / 2040));
+        }
+        return print.ToArray();
+    }
+    public IEnumerable<Cell> Gear((double X, double Y, double Step) grid, Dictionary<string, byte[]> gear)
+    {
+        for (int h = 1; h <= 4; h++) for (int y = 0; y <= 10 - h; y++) for (int x = 0; x < 11; x++)
+        {
+            var box = new Rectangle((int)Math.Round(grid.X + x * grid.Step), (int)Math.Round(grid.Y + y * grid.Step), (int)Math.Round(2 * grid.Step), (int)Math.Round(h * grid.Step));
+            if (box.Left < 0 || box.Top < 0 || box.Bottom > height || box.Right > width) continue;
+            var input = GearPrint(box);
+            if (input.Average(v => (int)v) < 1.5) continue;
+            var ranks = gear.Where(t => t.Key.StartsWith(h + "|")).Select(t =>
+            {
+                int diff = 0; for (int i = 0; i < input.Length; i++) diff += Math.Abs(t.Value[i] - input[i]);
+                return (name: t.Key[2..], err: diff * 8d / input.Length);
+            }).OrderBy(p => p.err).Take(2).ToArray();
+            if (ranks.Length == 2 && ranks[0].err < 24) yield return new(box, ranks[0].name, ranks[0].err, ranks[1].err - ranks[0].err, 1);
+        }
+    }
+
+    static readonly Lazy<Dictionary<string, byte[]>> Equipment = new(() => Logic.Rows("gear.tsv").ToDictionary(row => row[0], row => Convert.FromBase64String(row[1])));
+    public List<Cell> ReadAltar((double X, double Y, double Step) grid)
+    {
+        var hits = new List<Cell>();
+        foreach (var c in Gear(grid, Equipment.Value).Where(c => c.Error < 14 && c.Gap > 4).OrderBy(c => c.Error))
+        {
+            if (!hits.Any(h => h.Box.Contains(c.Box.X + c.Box.Width / 2, c.Box.Y + c.Box.Height / 2))) hits.Add(c);
+        }
+        var side = (int)Math.Round(grid.Step * .94);
+        if (side < 25) return hits;
+        for (int row = 0; row < 10; row++) for (int col = 0; col < 12; col++)
+        {
+            var b = new Rectangle((int)Math.Round(grid.X + grid.Step * (col + .03)), (int)Math.Round(grid.Y + grid.Step * (row + .03)), side, side);
+            if (b.X < 0 || b.Y < 0 || b.Right > width || b.Bottom > height || hits.Any(h => h.Box.Contains(b.X + side / 2, b.Y + side / 2))) continue;
+            int white = 0;
+            for (int j = side / 15; j < side / 4; j++) for (int i = side / 15; i < side / 4; i++) if (White(b.X + i, b.Y + j)) white++;
+            if (white < side * side * .002) continue;
+            var hit = Classify(b, Templates.Value);
+            int? n = Count(b) ?? Count(new Rectangle(b.X - 1, b.Y - 1, side + 2, side + 2));
+            if (hit.Name.StartsWith("Omen of ") && hit.Error < 26 && hit.Gap > 1.85 ||
+               hit.Error < 26 && hit.Gap > 6 && (n != null || hit.Name == "Orb of Annulment"))
+            {
+                var name = hit.Name;
+                if (name.Contains('|') && !name.StartsWith("Chaos Orb|") && !name.StartsWith("Exalted Orb|")) continue;
+                hits.Add(hit with { Name = name.Split('|')[0], Amount = n, Approximate = name.Contains('|') });
+            }
+        }
+        return hits;
+    }
+}

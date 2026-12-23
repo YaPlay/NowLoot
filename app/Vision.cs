@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace NowLoot;
 
-record Cell(Rectangle Box, string Name, double Error, double Gap, int? Amount = null);
+record Cell(Rectangle Box, string Name, double Error, double Gap, int? Amount = null, bool Approximate = false);
 sealed partial class Vision
 {
     readonly int[] pixels;
@@ -151,3 +151,4 @@ sealed partial class Vision
     }
     public static bool Reliable(Cell cell) => cell.Error < 22 && (cell.Gap >= 3 || cell.Amount != null && cell.Error < 16 && cell.Gap >= 1.5) && !cell.Name.Contains('|');
 }
+

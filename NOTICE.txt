@@ -16,3 +16,4 @@ The icons.tsv classifier contains quantized color statistics from the public
 item illustrations linked by PoE2Scout. It does not contain source PNG files.
 Game terminology and artwork are property of their respective rights holders.
 No screenshots, clipboard samples or personal device settings are included.
+gear.tsv uses the same source as icons.tsv for multi-slot equipment statistics.

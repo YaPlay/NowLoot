@@ -19,7 +19,7 @@ partial class Panel
             Present(tab, spots);
             log.WriteLine($"{name}  {clock.ElapsedMilliseconds} ms  {spots.Count} rewards");
             foreach (var spot in spots)
-                log.WriteLine($"{spot.Reward.Pick.Name} x{(spot.Reward.CountKnown ? spot.Reward.Pick.Count : (int?)null)} {Known(spot.Reward)} {spot.Reward.Pick.Tribute}");
+                log.WriteLine($"{spot.Box.X},{spot.Box.Y} {spot.Reward.Pick.Name} x{(spot.Reward.CountKnown ? spot.Reward.Pick.Count : (int?)null)} {Known(spot.Reward)} {spot.Reward.Pick.Tribute}");
             Height = 1000; Draw(); UpdateLayout();
             var shot = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
             shot.Render(this);
@@ -29,3 +29,4 @@ partial class Panel
         }
     }
 }
+

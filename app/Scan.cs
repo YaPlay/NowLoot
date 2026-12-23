@@ -44,9 +44,30 @@ partial class Panel
         catch (Exception e) { notice = e.Message; Draw(); Popup(e.Message); }
         finally { Opacity = s.Alpha; reading = false; }
     }
+    bool ritualDetected;
     async Task<List<Spot>> Analyse(Bitmap frame, int target, bool ru)
     {
         var spots = new List<Spot>();
+        ritualDetected = false;
+        if (target == 2)
+        {
+            var result = await Task.Run(() =>
+            {
+                var v = new Vision(frame);
+                return v.GoldGrid() is { } layout ? v.ReadAltar(layout) : null;
+            });
+            if (result is { Count: > 0 })
+            {
+                ritualDetected = true;
+                foreach (var c in result)
+                {
+                    var item = market.Find(c.Name);
+                    if (item == null) continue;
+                    spots.Add(new(new(new(item.Name ?? item.Text, c.Amount ?? 1), Icon: true, CountKnown: c.Amount != null, Approximate: c.Approximate), c.Box, false));
+                }
+                if (spots.Count > 0) return spots;
+            }
+        }
         if (target == 1 || target == 2)
         {
             double factor = Math.Min(frame.Width < 750 ? 3 : frame.Width < 1500 ? 1.5 : 1, (double)Windows.Media.Ocr.OcrEngine.MaxImageDimension / Math.Max(frame.Width, frame.Height));
@@ -165,14 +186,17 @@ partial class Panel
             string txt = value == null ? "?" : Brief(value) + " " + unit;
             if (!spot.Reward.CountKnown && market.Price(spot.Reward.Pick) / market.Rate(Unit) is decimal each)
                 txt = Brief(each) + L("/шт", "/ea");
+            if (spot.Reward.Approximate) txt = "≈" + txt;
             if (spot.Text) Label(txt, b.Right + 86 > bounds.Width ? b.Left - 82 : b.Right + 6, b.Y - 2, price != null && price == best, Math.Clamp(b.Height, 12, 20));
-            else Label(txt, b.X, b.Bottom - Math.Clamp(b.Height * .32, 16, 24), price != null && price == best, Math.Clamp(b.Width * .18, 10, 16));
+            else Label(txt, b.X, b.Bottom - Math.Clamp(b.Height * .32, 16, 24), price != null && price == best, Math.Clamp(b.Width * .18, 10, 13));
         }
         var known = spots.Where(x => Logic.Score(market, x.Reward, ratio) != null).ToList(); if (ratio) unit += "/1k";
         var summary = tab == 5 ? L("Тайник · частичная сумма ", "Stash · partial total ") + Money(known.Count > 0 ? known.Sum(x => Known(x.Reward)) : null) :
             L("Лучшая награда ", "Best reward ") + Money(best);
-        Label($"NowLoot   ·   {summary} {Unit}    {known.Count}/{spots.Count}    ·    {Stamp}", 24, 18, false, 16);
+        if (!ritualDetected) Label($"NowLoot   ·   {summary} {Unit}    {known.Count}/{spots.Count}    ·    {Stamp}", 24, 18, false, 16);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(9) };
         timer.Tick += (_, _) => { timer.Stop(); if (layer == win) ClearLabels(); }; timer.Start();
     }
 }
+
+

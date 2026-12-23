@@ -25,7 +25,7 @@ partial class Panel
         {
             var value = Score(r);
             bool top = value != null && value == best;
-            var title = (top ? "◆  " : "") + (r.Pick.Name == "" ? L("Неизвестный предмет", "Unknown item") : TitleOf(r.Pick.Name));
+            var title = (r.Approximate ? "≈ " : "") + (top ? "◆  " : "") + (r.Pick.Name == "" ? L("Неизвестный предмет", "Unknown item") : TitleOf(r.Pick.Name));
             if (r.Route != "") title += "  ·  " + r.Route;
             var price = Money(value);
             if (value == null) price = "?"; else price = Brief(value / market.Rate(Unit));
@@ -38,4 +38,5 @@ partial class Panel
         }
     }
 }
+
 

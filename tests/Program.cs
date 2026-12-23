@@ -44,3 +44,4 @@ Check(Logic.ReadLines("lx Iron Rune\n6x Chaos Orb",demo,p=>p).Sum(x=>x.Pick.Coun
 Check(Logic.ReadLines("Сфера хаоса\nРазмер стопки: 12/20",demo,p=>p).Single().Pick.Count==12,"tooltip stack");
 Check(Logic.RitualTooltip("8/20\nРазмер стопки:\nновым случайным свойством\n0 дани\n14 дани")==new Pick("Chaos Orb",8,14),"RU favour and zero balance");
 Check(Logic.RitualTooltip("8/20\nРазмер стопки:\nновым случайным свойством\n85 дани\n14 дани")==null,"ambiguous tribute");
+Check(Logic.Rows("gear.tsv").All(row=>Convert.FromBase64String(row[1]).Length==360)&&Logic.Rows("gear.tsv").Count()>=200,"multi-cell unique profiles");
