@@ -7,3 +7,12 @@ Russian terminology checked against https://poe2db.tw/ru/
 Island clues https://games.gg/path-of-exile-2/guides/path-of-exile-2-island-rumours-explained/
 The portable package includes Microsoft .NET components. See DOTNET-LICENSE.txt
 and ThirdPartyNotices.txt. Windows OCR is provided by the operating system.
+
+Russian name index and island names: game terminology cross-referenced using
+public PoE2DB category pages (https://poe2db.tw/ru/Unique_item,
+https://poe2db.tw/ru/Stackable_Currency, https://poe2db.tw/ru/Augment,
+https://poe2db.tw/ru/Runes_of_Aldur and their related category pages).
+The icons.tsv classifier contains quantized color statistics from the public
+item illustrations linked by PoE2Scout. It does not contain source PNG files.
+Game terminology and artwork are property of their respective rights holders.
+No screenshots, clipboard samples or personal device settings are included.

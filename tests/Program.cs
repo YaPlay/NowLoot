@@ -23,3 +23,22 @@ if (args.Contains("--live"))
 }
 
 if (args.Contains("--preview")) File.WriteAllText(".local/preview.json", JsonSerializer.Serialize(m));
+Check(Logic.Names.Count >= 1300 && Logic.Names.All(x => Logic.Canon(Logic.Display(x.Value, true)) == x.Value), "Russian catalogue round trip");
+Check(Logic.Rows("icons.tsv").Count(x => Convert.FromBase64String(x[1]).Length == 243) >= 360, "icon features");
+Check(Logic.Rows("islands.tsv").All(x => Logic.Island(x[1])?.Contains(x[0]) == true && Logic.Island(x[3], true)?.Contains(x[2]) == true), "all island rumours");
+Check(Logic.Island("Решительность Олрота") == null, "unique name is not an island");
+Check(Logic.Tribute("Стоимость: 1 880 дани") == 1880 && Logic.Tribute("Tribute: 2,440") == 2440, "tribute grouping");
+var demo = new Market { Items = [new(1, "Divine Orb", null, 300), new(2, "Chaos Orb", null, 10), new(3, "Iron Rune", null, 2)] };
+var labels = Logic.ReadLines("1 880 Tribute\n2х Сфера хаоса\nСтоимость: 1 250 дани\nlx Iron Rune\nБожественная сфера", demo, p => p).Select(x => x.Pick).ToArray();
+Check(labels.Length == 3 && labels[0] is { Count: 2, Tribute: 1250 } && labels[1].Tribute == null && labels[2].Tribute == null, "separate altar balance and item tribute");
+Check(Logic.Score(demo, new(labels[0]), true) == 16 && Logic.Score(demo, new(labels[2]), true) == null, "ritual ranking");
+Check(Logic.Remnants("Монстры иммунны к урону от холода").All(Logic.Danger), "remnant warning");
+if (args.Contains("--live"))
+{
+    var active = m.Items.Where(i => i.CurrentPrice > 0 && i.Name != "INCOMPLETE").ToList();
+    var missing = active.Where(i => !Logic.Names.ContainsKey(Logic.Normalize(Logic.Display(i.Name ?? i.Text, true)))).ToList();
+    Console.WriteLine($"Localized names {active.Count - missing.Count}/{active.Count}. Exceptions: {string.Join(", ", missing.Select(x => x.Text))}");
+}
+Check(Logic.Score(demo,new(new("Divine Orb"),CountKnown:false),false)==null,"unreadable count excluded");
+Check(Logic.ReadLines("lx Iron Rune\n6x Chaos Orb",demo,p=>p).Sum(x=>x.Pick.Count)==7,"OCR stack multiplicity");
+Check(Logic.ReadLines("Сфера хаоса\nРазмер стопки: 12/20",demo,p=>p).Single().Pick.Count==12,"tooltip stack");

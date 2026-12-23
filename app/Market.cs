@@ -12,51 +12,16 @@ namespace NowLoot;
 public record Item(int ItemId, string Text, string? Name, decimal? CurrentPrice);
 public record League(string Value, bool IsCurrent, string BaseCurrencyApiId);
 public record Pick(string Name, int Count = 1, int? Tribute = null, bool Rare = false, int? Level = null, int? Quality = null, bool Corrupted = false);
-public record Reward(Pick Pick, decimal Chance = 100, decimal Cost = 0);
+public record Reward(Pick Pick, decimal Chance = 100, decimal Cost = 0, string Route = "", bool Icon = false, bool CountKnown = true);
 public record Run(string League, DateTime Session, string Name, DateTime End, decimal Minutes, decimal Income, decimal Cost, string Notes)
 {
     public decimal Profit => Income - Cost;
 }
-public static class Logic
+public static partial class Logic
 {
-    public static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Божественная сфера"] = "Divine Orb",
-        ["Сфера хаоса"] = "Chaos Orb",
-        ["Сфера возвышения"] = "Exalted Orb",
-        ["Сфера алхимии"] = "Orb of Alchemy",
-        ["Сфера удачи"] = "Orb of Chance",
-        ["Сфера отмены"] = "Orb of Annulment",
-        ["Сфера царей"] = "Regal Orb",
-        ["Сфера превращения"] = "Orb of Transmutation",
-        ["Сфера усиления"] = "Orb of Augmentation",
-        ["Сфера ваал"] = "Vaal Orb",
-        ["Зеркало Каландры"] = "Mirror of Kalandra",
-        ["Свиток мудрости"] = "Scroll of Wisdom",
-        ["Руна ледника"] = "Glacial Rune",
-        ["Руна пустыни"] = "Desert Rune",
-        ["Руна шторма"] = "Storm Rune",
-        ["Руна тела"] = "Body Rune",
-        ["Руна разума"] = "Mind Rune",
-        ["Руна перерождения"] = "Rebirth Rune",
-        ["Руна вдохновения"] = "Inspiration Rune",
-        ["Руна камня"] = "Stone Rune",
-        ["Руна железа"] = "Iron Rune",
-        ["Руна меткости графини Сеске"] = "Countess Seske's Rune of Archery",
-        ["Решительность Олрота"] = "Olroth's Resolve",
-        ["Охотник за головами"] = "Headhunter",
-        ["Журнал экспедиции"] = "Expedition Logbook",
-        ["Сфера искусника"] = "Artificer's Orb"
-    };
-    public static string Canon(string name)
-    {
-        name = name.Trim().Replace('’', '\'');
-        foreach (var (ru, en) in new[] { ("Большая ", "Greater "), ("Малая ", "Lesser "), ("Совершенная ", "Perfect ") })
-            if (name.StartsWith(ru, StringComparison.OrdinalIgnoreCase) && Names.TryGetValue(name[ru.Length..], out var basic)) return en + basic;
-        return Names.GetValueOrDefault(name, name);
-    }
     public static Pick Parse(string raw)
     {
+        raw = Normalize(raw);
         var lines = raw.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var i = Array.FindIndex(lines, l => Regex.IsMatch(l, @"^(Rarity|Редкость)\s*:", RegexOptions.IgnoreCase));
         var rare = i >= 0 && Regex.IsMatch(lines[i], @"Rare\b|Редк(ий|ая|ое|ие)\b", RegexOptions.IgnoreCase);
@@ -65,26 +30,16 @@ public static class Logic
         var prefix = Regex.Match(name, @"^(\d+)\s*[xх×]\s*(.+)$");
         if (prefix.Success) name = prefix.Groups[2].Value;
         var count = m.Success ? Regex.Replace(m.Groups[1].Value, @"\D", "") : prefix.Groups[1].Value;
-        var t = Regex.Match(raw, @"(?i)(?:tribute|дань|дани)\s*:?\s*(\d+)|(\d+)\s*(?:tribute|дани)");
+        var tribute = Tribute(raw);
         int? Property(string label)
         {
             var match = Regex.Match(raw, @"(?im)^(?:" + label + @")\s*:\s*\+?(\d+)");
             return int.TryParse(match.Groups[1].Value, out var number) ? number : null;
         }
         return new(Canon(name), int.TryParse(count, out var n) && n > 0 ? n : 1,
-            int.TryParse(t.Groups[1].Value + t.Groups[2].Value, out var v) ? v : null, rare,
+            tribute, rare,
             Property("Item Level|Уровень предмета"), Property("Quality|Качество"),
             Regex.IsMatch(raw, @"(?im)^(Corrupted|Оскверн[её]н[а-я]*)\s*$"));
-    }
-    public static string? Island(string text)
-    {
-        foreach (var (pattern, result) in new[]{
-            ("Origin of the Fall|Olroth|Олрот|Исток падения","Olroth · Obscure Island"),
-            ("Stardrinker|Uhtred|Утред|Звездопийца","Uhtred · Secluded Temple"),
-            ("Last to Fall|Vorana|Ворана","Vorana · Mournful Cliffside"),
-            ("End of the Circle|Medved|Медвед|Конец круга","Medved · Sprawling Jungle")})
-            if (Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase)) return result;
-        return null;
     }
     public static decimal? Hour(IEnumerable<Run> runs) => runs.Sum(x => x.Minutes) is > 0 and var mins ? runs.Sum(x => x.Profit) * 60 / mins : null;
 }
@@ -107,7 +62,7 @@ public static class Disk
 public class Market
 {
     public static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = 16000000 };
-    static Market() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("NowLoot/0.1.0");
+    static Market() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("NowLoot/0.2.0");
     public const string Url = "https://api.poe2scout.com/poe2/Leagues";
     public DateTime Updated { get; set; }
     public string League { get; set; } = "";
@@ -118,7 +73,7 @@ public class Market
     public Item? Find(string name)
     {
         var hits = Items.Where(x => string.Equals(x.Text, name, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
-        return hits.Length == 1 ? hits[0] : null;
+        return hits.Length == 1 && hits[0].Name != "INCOMPLETE" ? hits[0] : null;
     }
     public decimal? Rate(string unit) => unit == "Exalted" ? 1 : Positive(Find(unit + " Orb")?.CurrentPrice);
     static decimal? Positive(decimal? x) => x > 0 ? x : null;
@@ -178,4 +133,3 @@ public class Market
         return m;
     }
 }
-

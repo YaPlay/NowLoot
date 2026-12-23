@@ -12,41 +12,42 @@ partial class Panel
     {
         if (string.IsNullOrWhiteSpace(raw)) { Popup(L("Нет текста", "No text")); return; }
         if (raw.Length > 32000) { Popup(L("Слишком длинный текст", "Text too long")); return; }
-        if (tab >= 3) tab = 0;
+        ClearLabels(); if (tab is 3 or 4) tab = 0;
         notice = "";
         var lines = raw.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        var candidates = lines.Select(x => Local(Logic.Parse(x))).Where(x => market.Find(x.Name) != null).ToList();
+        var candidates = Logic.ReadLines(raw, market, Local).Select(x => x.Pick).ToList();
         var parsed = Local(Logic.Parse(raw));
         bool header = Regex.IsMatch(raw, @"(?im)^(Редкость|Rarity)\s*:");
-        if (ocr && !header && candidates.Count > 0) parsed = candidates[0] with { Tribute = parsed.Tribute, Count = Math.Max(parsed.Count, candidates[0].Count) };
+        if (ocr && !header && candidates.Count > 0) parsed = candidates[0] with { Tribute = candidates[0].Tribute, Count = Math.Max(parsed.Count, candidates[0].Count) };
         if (tab == 1)
         {
-            island = Logic.Island(raw) ?? ""; if (header) island = "";
+            island = Logic.Island(raw, s.Ru) ?? ""; if (header) island = "";
             clue = string.Join(" · ", lines.Where(x => Regex.IsMatch(x, "(?i)remnant|ремнант|остаток|реликт|руническ")).Take(3));
-            if (island.StartsWith("Olroth") && !header && candidates.Count == 0) parsed = new("Olroth's Resolve");
+            remnantLines = Logic.Remnants(raw); if ((island.StartsWith("Olroth") || island.StartsWith("Олрот")) && !header && candidates.Count == 0) parsed = new("Olroth's Resolve");
         }
         pick = parsed with { Name = parsed.Name[..Math.Min(parsed.Name.Length, 110)] };
         if (ocr && candidates.Count > 1 && !header && tab > 0 && (tab != 1 || island == ""))
             foreach (var p in candidates.Take(30)) offers[tab].Add(new(p));
-        else if (tab > 0 && (tab == 2 || island == "") && market.Find(pick.Name) != null && !pick.Rare) offers[tab].Add(new(pick));
+        else if (tab > 0 && (tab != 1 || island == "") && market.Find(pick.Name) != null && !pick.Rare) offers[tab].Add(new(pick));
 
         Draw();
-        Popup($"{pick.Name}  × {pick.Count}", tab == 1 && island != "" ? island + " · ?" : Money(market.Price(pick)) + " " + Unit);
+        Popup($"{TitleOf(pick.Name)}  × {pick.Count}", tab == 1 && island != "" ? island + " · ?" : Money(market.Price(pick)) + " " + Unit);
     }
     static bool Num(TextBox b, out decimal value) => decimal.TryParse(b.Text.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value) && value >= 0 && value <= 1000000000;
     void Invalid() => Popup(L("Проверьте введённые данные", "Check your input"));
     void Prices()
     {
-        var query = Edit(pick.Name, 255); var qty = Edit(pick.Count.ToString(), 62);
+        if (tab != 0 && offers[tab].Count > 0 && !inputOpen && island == "" && remnantLines.Length == 0) { Compare(); return; }
+        var query = Edit(TitleOf(pick.Name), 255); var qty = Edit(pick.Count.ToString(), 62);
         var tribute = Edit(pick.Tribute?.ToString() ?? "", 86);
-        var chance = Edit(island == "" ? "100" : "", 74); var cost = Edit("0", 94);
+        var chance = Edit(correcting != null ? N(correcting.Chance) : island == "" ? "100" : "", 74); var cost = Edit(correcting != null ? Money(correcting.Cost) : "0", 94);
         var suggestions = Row();
         query.TextChanged += (_, _) =>
         {
             suggestions.Children.Clear();
             if (query.Text.Length < 2) return;
-            foreach (var item in market.Items.Where(i => i.Text.Contains(Logic.Canon(query.Text), StringComparison.OrdinalIgnoreCase)).Take(4))
-                suggestions.Children.Add(Btn(item.Text, () => { query.Text = item.Text; suggestions.Children.Clear(); }));
+            foreach (var item in market.Items.Where(i => i.Text.Contains(Logic.Canon(query.Text), StringComparison.OrdinalIgnoreCase) || TitleOf(i.Name ?? i.Text).Contains(query.Text, StringComparison.OrdinalIgnoreCase)).Take(4))
+                suggestions.Children.Add(Btn(TitleOf(item.Name ?? item.Text), () => { query.Text = TitleOf(item.Name ?? item.Text); suggestions.Children.Clear(); }));
         };
         void Apply()
         {
@@ -56,9 +57,9 @@ partial class Panel
             if (tab == 1)
             {
                 if (!Num(chance, out var p) || p > 100 || !Num(cost, out var c) || market.Rate(Unit) is not decimal rate) { Invalid(); return; }
-                offers[1].Add(new(pick, p, c * rate));
+                offers[1].Add(new(pick, p, c * rate, island));
             }
-            if (tab == 2) offers[2].Add(new(pick));
+            if (tab is 2 or 5) offers[tab].Add(new(pick)); if (correcting != null && tab!=0) offers[tab].Remove(correcting); correcting = null; inputOpen = false; ClearLabels();
             Draw();
         }
         query.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Apply(); };
@@ -66,21 +67,21 @@ partial class Panel
         if (tab == 1)
         {
             Add(Text(L("Слух об острове или ремнант", "Island rumour or remnant"), 18, Gold));
-            var input = Edit(clue, 340);
+            foreach (var effect in remnantLines) Add(Text(effect, 15, Logic.Danger(effect) ? "#F38D82" : Mint)); var input = Edit(clue, 340);
             Add(Row(input, Btn(L("Распознать", "Identify"), () => Accept(input.Text))));
             if (island != "") Add(Text(island + "  ·  " + L("возможная добыча, шанс неизвестен", "possible drop, unknown odds"), 15, Mint));
             Add(Text(L("Укажите награду, шанс (%) и затраты в ", "Enter reward, chance (%) and cost in ") + Unit +
                 L(". Для гарантированной награды — 100%.", ". Use 100% for guaranteed loot."), 14, Muted), Row(Text("%"), chance, Text("− " + Unit), cost));
         }
         var line = Row(query, Text("×"), qty);
-        if (tab == 2) { line.Children.Add(Text("Tribute")); line.Children.Add(tribute); }
-        line.Children.Add(Btn(tab == 0 ? L("Оценить", "Check") : L("+ В список", "+ Add"), Apply, true));
+        if (tab == 2) { line.Children.Add(Text(L("Дань", "Tribute"))); line.Children.Add(tribute); }
+        line.Children.Add(Btn(tab == 0 ? L("Оценить", "Check") : correcting == null ? L("+ В список", "+ Add") : L("Применить", "Apply"), Apply, true));
         Add(line, suggestions);
         var ex = market.Price(pick);
         var item = pick.Rare ? null : market.Find(pick.Name);
         if (tab == 0)
         {
-            var card = Stack(Text(item?.Text ?? pick.Name, 20), Text(Money(ex) + "  " + Unit, 32, Gold),
+            var card = Stack(Text(TitleOf(item?.Name ?? item?.Text ?? pick.Name), 20), Text(Money(ex) + "  " + Unit, 32, Gold),
                 Text($"{pick.Count} × {Money(ex / pick.Count)}  {Unit}    ·    PoE2Scout", 15, Muted));
             if (item != null && market.Direct.TryGetValue(item.ItemId, out var direct))
                 card.Children.Add(Text(L("Прямая пара с Exalted по объёмам сделок", "Direct Exalted pair by traded volumes") + "   " + Money(direct * pick.Count) + " " + Unit, 15, Mint));
@@ -98,21 +99,7 @@ partial class Panel
         }
         else
         {
-            var list = offers[tab];
-            bool ratio = tab == 2 && list.Count > 0 && list.All(x => x.Pick.Tribute > 0);
-            decimal? Score(Reward r) => market.Expected(r) / (ratio ? (decimal)r.Pick.Tribute!.Value / 1000 : 1);
-            Add(Row(Text(ratio ? L("За 1 000 Tribute", "Per 1,000 Tribute") : tab == 1 ? L("Ожидаемая прибыль", "Expected profit") : L("Стоимость стопки", "Stack value"), 18, Gold),
-                Btn(L("Очистить", "Clear"), () => { list.Clear(); island = clue = ""; Draw(); })));
-            if (list.Count == 0) Add(Text(L("Добавьте награды для сравнения.", "Add rewards to compare."), 15, Muted));
-            var best = list.Max(Score);
-            foreach (var r in list.OrderByDescending(Score))
-            {
-                var value = market.Price(r.Pick);
-                var top = Score(r) != null && Score(r) == best;
-                var desc = tab == 1 ? $"{N(r.Chance)}%   − {Money(r.Cost)} {Unit}" : $"{r.Pick.Tribute?.ToString() ?? "—"} Tribute";
-                Add(Box(Row(Text((top ? "◆  " : "") + r.Pick.Name + "  × " + r.Pick.Count, 17, top ? Gold : Light), Text(Money(Score(r)) + " " + Unit, 19, top ? Mint : Light)),
-                    Row(Text(Money(value) + " " + Unit + "    ·    " + desc, 14, Muted), Btn("↗", () => { pick = r.Pick; tab = 0; Draw(); }), Btn("×", () => { list.Remove(r); Draw(); }))));
-            }
+            Compare();
         }
     }
     UIElement Plot((string Label, decimal? Amount)[] data)
@@ -127,4 +114,3 @@ partial class Panel
         return grid;
     }
 }
-

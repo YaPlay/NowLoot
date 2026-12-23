@@ -53,22 +53,22 @@ partial class Panel
     }
     void Options()
     {
-        var keys = Edit(s.Keys);
+        var keys = Edit(s.Keys, 240);
         var leagueButtons = Row();
         foreach (var league in leagues) leagueButtons.Children.Add(Btn(league.Value, () =>
         {
-            if (busy || s.League == league.Value) return;
+            if (reading || busy || s.League == league.Value) return;
             if (s.Started != null) { Popup(L("Сначала завершите карту", "Finish your map first")); return; }
-            s.League = league.Value; market = new(); editing = null; offers = [[], [], []]; Save(); _ = Refresh(true);
+            s.League = league.Value; market = new(); editing = null; offers = [[], [], [], [], [], []]; Save(); _ = Refresh(true);
         }, s.League == league.Value));
         Add(Box(Text(L("Лига", "League"), 18, Gold), leagueButtons,
             Row(Text(L("Прозрачность", "Opacity")), Btn("−", () => Adjust(-.05, 0)), Text($"{s.Alpha:P0}"), Btn("+", () => Adjust(.05, 0)),
                 Text(L("Масштаб", "Scale")), Btn("−", () => Adjust(0, -.1)), Text($"{s.Zoom:P0}"), Btn("+", () => Adjust(0, .1)))),
-            Box(Text("Ctrl + Alt", 18, Gold), Text(L("Буфер  /  OCR  /  Панель  /  Запомнить значок  /  Найти значок", "Clipboard  /  OCR  /  Panel  /  Learn icon  /  Match icon"), 14),
+            Box(Text("Ctrl + Alt", 18, Gold), Text(L("Буфер  /  OCR  /  Панель  /  Запомнить значок  /  Найти значок  /  Экспедиция  /  Ритуал  /  Тайник", "Clipboard  /  OCR  /  Panel  /  Learn icon  /  Match icon  /  Expedition  /  Ritual  /  Stash"), 14),
                 Row(keys, Btn(L("Применить", "Apply"), () =>
                 {
                     var k = keys.Text.ToUpperInvariant();
-                    if (!Regex.IsMatch(k, "^[A-Z]( [A-Z]){4}$") || k.Split(' ').Distinct().Count() != 5) { Invalid(); return; }
+                    if (!Regex.IsMatch(k, "^[A-Z]( [A-Z]){7}$") || k.Split(' ').Distinct().Count() != 8) { Invalid(); return; }
                     notice = ""; s.Keys = k; BindKeys(); Save(); Draw();
                 })), Text(L("Одно чтение по нажатию. OCR берёт область 1120 × 800 у курсора. Для значка выберите предмет и наведите курсор на центр иконки.", "One read per press. OCR captures 1120 × 800 around the pointer. Select an item and aim at the icon centre to learn it."), 14, Muted)));
         var local = Edit("", 205); var en = Edit("", 210);
@@ -76,7 +76,7 @@ partial class Panel
         {
             if (local.Text.Trim() == "" || market.Find(en.Text) == null) { Invalid(); return; }
             s.Aliases[Logic.Canon(local.Text).ToLowerInvariant()] = en.Text; Save(); Popup("✓ " + en.Text);
-        }))), Row(Text("NowLoot  0.1.0"), Btn(L("Проверить обновления", "Check for updates"), () => _ = Updates(true))),
+        }))), Row(Text("NowLoot  0.2.0"), Btn(L("Проверить обновления", "Check for updates"), () => _ = Updates(true))),
             Text("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.", 13, Muted));
     }
     void Adjust(double a, double z) { s.Alpha = Math.Clamp(s.Alpha + a, .45, 1); s.Zoom = Math.Clamp(s.Zoom + z, .7, 1.5); Save(); Draw(); }
