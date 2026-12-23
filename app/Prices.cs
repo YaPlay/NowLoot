@@ -11,6 +11,7 @@ partial class Panel
     void Accept(string raw, bool ocr = false)
     {
         if (string.IsNullOrWhiteSpace(raw)) { Popup(L("Нет текста", "No text")); return; }
+        if (raw.Length > 32000) { Popup(L("Слишком длинный текст", "Text too long")); return; }
         if (tab >= 3) tab = 0;
         notice = "";
         var lines = raw.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -51,7 +52,7 @@ partial class Panel
         {
             if (!int.TryParse(qty.Text, out var n) || n < 1 || query.Text.Trim() == "" || !int.TryParse(tribute.Text == "" ? "0" : tribute.Text, out var t) || t < 0) { Invalid(); return; }
             var name = Logic.Canon(query.Text);
-            pick = Local(new(name, n, t == 0 ? null : t, name == pick.Name && pick.Rare));
+            pick = Local((name == pick.Name ? pick : new Pick(name)) with { Count = n, Tribute = t == 0 ? null : t });
             if (tab == 1)
             {
                 if (!Num(chance, out var p) || p > 100 || !Num(cost, out var c) || market.Rate(Unit) is not decimal rate) { Invalid(); return; }
@@ -83,6 +84,11 @@ partial class Panel
                 Text($"{pick.Count} × {Money(ex / pick.Count)}  {Unit}    ·    PoE2Scout", 15, Muted));
             if (item != null && market.Direct.TryGetValue(item.ItemId, out var direct))
                 card.Children.Add(Text(L("Прямая пара с Exalted по объёмам сделок", "Direct Exalted pair by traded volumes") + "   " + Money(direct * pick.Count) + " " + Unit, 15, Mint));
+            var properties = new List<string>();
+            if (pick.Level is int level) properties.Add(L("Уровень ", "Item level ") + level);
+            if (pick.Quality is int quality) properties.Add(L("Качество ", "Quality ") + quality + "%");
+            if (pick.Corrupted) properties.Add(L("Осквернено", "Corrupted"));
+            if (properties.Count > 0) card.Children.Add(Text(string.Join("   ·   ", properties), 14, Muted));
             if (pick.Rare) card.Children.Add(Text(L("Редкий предмет. Оценка свойств недоступна.", "Rare item. Modifier pricing unavailable."), 15, Gold));
             if (ex != null) card.Children.Add(Row(Btn(L("+ В добычу", "+ Log loot"), () => Log(pick, ex.Value)), Text(L("В сумке   ", "Bag   ") + Money(s.Income) + " " + Unit, 14, Muted)));
             Add(Box(card));

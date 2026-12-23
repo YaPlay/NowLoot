@@ -91,9 +91,9 @@ partial class Panel : Window
     void BindKeys()
     {
         var keys = s.Keys.Split(' ');
+        for (int i = 1; i <= keys.Length; i++) Desktop.UnregisterHotKey(hwnd, i);
         for (int i = 0; i < keys.Length; i++)
         {
-            Desktop.UnregisterHotKey(hwnd, i + 1);
             if (!Desktop.RegisterHotKey(hwnd, i + 1, 0x4003, keys[i][0])) notice = L("Занята клавиша ", "Key conflict ") + keys[i];
         }
     }

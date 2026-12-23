@@ -11,7 +11,7 @@ namespace NowLoot;
 
 public record Item(int ItemId, string Text, string? Name, decimal? CurrentPrice);
 public record League(string Value, bool IsCurrent, string BaseCurrencyApiId);
-public record Pick(string Name, int Count = 1, int? Tribute = null, bool Rare = false);
+public record Pick(string Name, int Count = 1, int? Tribute = null, bool Rare = false, int? Level = null, int? Quality = null, bool Corrupted = false);
 public record Reward(Pick Pick, decimal Chance = 100, decimal Cost = 0);
 public record Run(string League, DateTime Session, string Name, DateTime End, decimal Minutes, decimal Income, decimal Cost, string Notes)
 {
@@ -66,7 +66,15 @@ public static class Logic
         if (prefix.Success) name = prefix.Groups[2].Value;
         var count = m.Success ? Regex.Replace(m.Groups[1].Value, @"\D", "") : prefix.Groups[1].Value;
         var t = Regex.Match(raw, @"(?i)(?:tribute|дань|дани)\s*:?\s*(\d+)|(\d+)\s*(?:tribute|дани)");
-        return new(Canon(name), int.TryParse(count, out var n) && n > 0 ? n : 1, int.TryParse(t.Groups[1].Value + t.Groups[2].Value, out var v) ? v : null, rare);
+        int? Property(string label)
+        {
+            var match = Regex.Match(raw, @"(?im)^(?:" + label + @")\s*:\s*\+?(\d+)");
+            return int.TryParse(match.Groups[1].Value, out var number) ? number : null;
+        }
+        return new(Canon(name), int.TryParse(count, out var n) && n > 0 ? n : 1,
+            int.TryParse(t.Groups[1].Value + t.Groups[2].Value, out var v) ? v : null, rare,
+            Property("Item Level|Уровень предмета"), Property("Quality|Качество"),
+            Regex.IsMatch(raw, @"(?im)^(Corrupted|Оскверн[её]н[а-я]*)\s*$"));
     }
     public static string? Island(string text)
     {
@@ -146,7 +154,7 @@ public class Market
             foreach (var point in row.GetProperty("History").EnumerateArray().OrderBy(x => x.GetProperty("Time").GetDateTime()))
             {
                 var d = DateOnly.FromDateTime(point.GetProperty("Time").GetDateTime());
-                if (d >= today.AddDays(-6) && point.GetProperty("Price").TryGetDecimal(out var price) && price > 0) m.Days[id][d] = price;
+                if (d >= today.AddDays(-6) && point.GetProperty("Price") is { ValueKind: JsonValueKind.Number } quote && quote.TryGetDecimal(out var price) && price > 0) m.Days[id][d] = price;
             }
         }
         foreach (var unit in Units.Skip(1))

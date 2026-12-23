@@ -1,4 +1,8 @@
 using NowLoot;
+var rareItem = Logic.Parse("Редкость: Редкий\nКлинок\nУровень предмета: 82\nКачество: +20%\nОсквернено");
+Check(rareItem is { Rare: true, Level: 82, Quality: 20, Corrupted: true }, "RU properties");
+Check(Logic.Canon("Большая руна железа") == "Greater Iron Rune", "Rune tier");
+Check(Logic.Island("Origin of the Fall...")?.StartsWith("Olroth") == true, "Island clue");
 void Check(bool ok, string label) { if (!ok) throw new Exception(label); Console.WriteLine("PASS " + label); }
 var m = new Market { Items = [new(1, "Divine Orb", null, 300), new(2, "Chaos Orb", null, 10), new(3, "Iron Rune", null, 2)] };
 var ru = Logic.Parse("Класс предмета: Валюта\nРедкость: Валюта\nБожественная сфера\n--------\nРазмер стопки: 3/10");
