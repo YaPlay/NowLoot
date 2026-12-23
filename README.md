@@ -1,12 +1,16 @@
 # NowLoot
 
-Бесплатная самостоятельная панель для Path of Exile 2. Windows 10 x64 (2004, сборка 19041 или новее) и Windows 11 x64. Русский и английский интерфейс. **0.2.3 · тестовая сборка**.
+## [Скачать NowLoot для Windows x64 (.exe)](https://github.com/YaPlay/NowLoot/releases/latest/download/NowLoot-Setup.exe)
+
+[Portable ZIP](https://github.com/YaPlay/NowLoot/releases/latest/download/NowLoot-Portable.zip) · [SHA-256](https://github.com/YaPlay/NowLoot/releases/latest/download/SHA256SUMS.txt) · [Все версии](https://github.com/YaPlay/NowLoot/releases)
+
+Бесплатная самостоятельная панель для Path of Exile 2. Windows 10 x64 (2004, сборка 19041 или новее) и Windows 11 x64. Русский и английский интерфейс. **0.2.3**.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
 ## Установка
 
-1. После публикации выберите [релиз](https://github.com/YaPlay/NowLoot/releases). Скачайте NowLoot-Setup.exe либо NowLoot-Portable.zip и SHA256SUMS.txt. В PowerShell выполните `Get-FileHash .\NowLoot-Setup.exe -Algorithm SHA256` (для архива укажите его имя). Сверьте всю строку хеша. Сборки без цифровой подписи. Хеш проверяет целостность, доверие к издателю зависит от GitHub.
+1. Откройте [релиз](https://github.com/YaPlay/NowLoot/releases). Скачайте NowLoot-Setup.exe либо NowLoot-Portable.zip и SHA256SUMS.txt. В PowerShell выполните `Get-FileHash .\NowLoot-Setup.exe -Algorithm SHA256` (для архива укажите его имя). Сверьте всю строку хеша. Сборки без цифровой подписи. Хеш проверяет целостность, доверие к издателю зависит от GitHub.
 2. Закройте старую версию. Подтвердите установку для текущего пользователя и откройте NowLoot через Пуск. Для portable распакуйте архив в отдельную папку и откройте NowLoot.exe. Среда .NET входит в комплект. Первый запуск распаковывает нативные компоненты .NET.
 3. Выберите лигу в настройках. Используйте оконный режим игры или окно без рамок. Перетащите панель за заголовок, потяните правый нижний угол для изменения размера. Выберите язык кнопкой EN / RU. Для OCR требуется компонент распознавания текста Windows соответствующего языка.
 
