@@ -12,7 +12,6 @@ class State
     public bool Ru { get; set; } = true;
     public string League { get; set; } = "";
     public string[] Units { get; set; } = ["Exalted", "Exalted", "Exalted", "Exalted", "Exalted", "Exalted"];
-    public string Keys { get; set; } = "Q W E R T A S F";
     public double Alpha { get; set; } = .97;
     public double Zoom { get; set; } = 1;
     public int? X { get; set; }
@@ -27,8 +26,8 @@ class State
 }
 partial class Panel : Window
 {
-    [STAThread]
-    static int Main(string[] args)
+    [STAThread]
+    static int Main(string[] args)
     {
         using var mutex = new System.Threading.Mutex(true, @"Local\NowLootDesktop", out var first);
         // This mostly static overlay runs alongside a GPU-heavy game.
@@ -55,7 +54,7 @@ partial class Panel : Window
     static Brush B(string color) => (Brush)new BrushConverter().ConvertFromString(color)!;
     const string Gold = "#F1C47C", Light = "#F4F1EA", Muted = "#A6B1C2", Mint = "#7CDEC3", Dark = "#0E1117", Card = "#191E27";
     static TextBlock Text(string t, double size = 15, string color = Light) => new() { Text = t, FontSize = size, Foreground = B(color), FontWeight = size >= 18 ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, Margin = new(0, 3, 8, 4), VerticalAlignment = VerticalAlignment.Center };
-    static Button Btn(string label, Action click, bool active = false)
+    static Button Btn(string label, Action click, bool active = false)
     {
         var b = new Button { Content = label, Background = B(active ? Gold : "#272F3C"), Foreground = B(active ? Dark : Light), FontWeight = FontWeights.SemiBold, FontSize = 14 };
         b.Click += (_, _) => click(); return b;
@@ -67,21 +66,20 @@ partial class Panel : Window
     StackPanel body = new();
     void Add(params UIElement[] items) { foreach (var i in items) body.Children.Add(i); }
     void Save() { try { Disk.Write("state.json", s); } catch (Exception e) { MessageBox.Show(e.Message, "NowLoot"); } }
-    public Panel(bool test = false)
+    public Panel(bool test = false)
     {
         if (s.Units.Length == 5) s.Units = [.. s.Units, "Exalted"];
-        if (s.Keys.Split(' ').Length == 5) s.Keys += " " + string.Join(" ", "ASFGHJKLD".Where(c => !s.Keys.Contains(c)).Take(3));
         Title = "NowLoot"; Width = 814; Height = 735; MinHeight = 370; MinWidth = 520; FontSize = 16; FontFamily = new("Segoe UI");
         Background = B(Dark); Topmost = true; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.CanResizeWithGrip;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (s.League != market.League) market = new();
-        SourceInitialized += (_, _) =>
+        SourceInitialized += (_, _) =>
         {
             hwnd = new WindowInteropHelper(this).Handle;
             if (test) return;
             HwndSource.FromHwnd(hwnd)!.AddHook(Hook);
             BindKeys(); Draw();
-            if (s.X is int x && s.Y is int y)
+            if (s.X is int x && s.Y is int y)
             {
                 var a = System.Windows.Forms.Screen.FromPoint(new(x, y)).WorkingArea;
                 var p = Desktop.Fit(a, new(x, y), (int)Width, (int)Height);
@@ -92,46 +90,31 @@ partial class Panel : Window
         Closing += (_, _) => { if (!test) { var p = PointToScreen(new()); s.X = (int)p.X; s.Y = (int)p.Y; Save(); } };
         Draw();
     }
-    void BindKeys()
+    IntPtr Hook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
     {
-        var keys = s.Keys.Split(' ');
-        for (int i = 1; i <= keys.Length; i++) Desktop.UnregisterHotKey(hwnd, i);
-        for (int i = 0; i < keys.Length; i++)
-        {
-            if (i == 7 && s.Keys == "Q W E R T A S D")
-            {
-                if (Desktop.RegisterHotKey(hwnd, 8, 0x4003, 'D')) continue;
-                keys[i] = "F";
-                s.Keys = string.Join(" ", keys);
-            }
-            if (!Desktop.RegisterHotKey(hwnd, i + 1, 0x4003, keys[i][0])) notice = L("Занята клавиша ", "Key conflict ") + keys[i];
-        }
-    }
-    IntPtr Hook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
-    {
-        if (msg == 0x312) { handled = true; _ = Read((int)w); }
+        if (msg == 0x312) { handled = true; _ = (int)w == 2 ? CheckPrice() : Read(3); }
         return 0;
     }
-    async Task Refresh(bool manual)
+    async Task Refresh(bool manual)
     {
         if (busy) return;
-        if (market.Items.Count > 0 && DateTime.UtcNow - market.Updated < TimeSpan.FromMinutes(manual ? 2 : 15))
+        if (market.Items.Count > 0 && DateTime.UtcNow - market.Updated < TimeSpan.FromMinutes(manual ? 2 : 15))
         {
             status = L("Кэш", "Cache"); Draw(); return;
         }
         busy = true; status = L("Обновление…", "Updating…"); Draw();
-        try
+        try
         {
             leagues = await Market.Leagues(); Disk.Write("leagues.json", leagues);
             if (s.League == "") s.League = leagues.First().Value;
             var next = await Market.Load(s.League, market);
             Disk.Write("market.json", next); market = next; status = ""; Save();
-        }
+        }
         catch (Exception e) { status = L("Нет связи · ", "Offline · ") + e.Message; }
         finally { busy = false; Draw(); }
     }
     string Stamp => market.Updated == default ? "—" : market.Updated.ToLocalTime().ToString("dd.MM HH:mm");
-    void Draw()
+    void Draw()
     {
         Opacity = s.Alpha;
         var head = Row(Text("◈", 29, Gold), Text("NowLoot", 26), Text("   /   POE 2      ", 13, Muted), Text(s.League, 15, Gold));
@@ -142,7 +125,7 @@ partial class Panel : Window
         DockPanel.SetDock(controls, Dock.Right); bar.Children.Add(controls); bar.Children.Add(head);
         var tabs = new[] { L("Оценка", "Price check"), L("Экспедиция ▣", "Expedition ▣"), L("Ритуал ▣", "Ritual ▣"), L("Добыча", "Loot & profit"), L("Настройки", "Settings"), L("Тайник ▣", "Stash ▣") };
         var nav = Row(tabs.Select((t, i) => Btn(t, () => { if (i is 1 or 2 or 5) { _ = Scan(i); return; } generation++; ClearLabels(); correcting = null; inputOpen = false; tab = i; notice = ""; Draw(); }, tab == i)).ToArray());
-        var top = Stack(bar, nav, Text(L("▣  Один снимок монитора по нажатию · анализ на компьютере", "▣  One monitor capture per press · processed locally"), 12, Muted));
+        var top = Stack(bar, nav, Row(Btn(L("Показать цену", "Check price") + " · Ctrl+S", () => _ = CheckPrice()), Text("Ctrl+F · " + L("Окно", "Window"), 14, Muted)), Text(L("▣  Один снимок монитора по нажатию · анализ на компьютере", "▣  One monitor capture per press · processed locally"), 12, Muted));
         var dock = new DockPanel { Margin = new(20, 12, 16, 10), LayoutTransform = new ScaleTransform(s.Zoom, s.Zoom) };
         DockPanel.SetDock(top, Dock.Top); dock.Children.Add(top);
         var foot = Row(Btn("↻", () => _ = Refresh(true)), Text($"PoE2Scout   ·   {Stamp}   {status}", 13, Muted), Text(update, 13, Gold));
@@ -150,89 +133,88 @@ partial class Panel : Window
         body = new();
         dock.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Content = new Border { Child = dock, BorderThickness = new(1), BorderBrush = B("#625037") };
-        if (notice != "") Add(Text(notice, 14, Gold));
+        if (activeContext && (!priceBound || !panelBound)) Add(Text(L("Занято другим приложением · ", "Shortcut busy · ") + (!priceBound ? "Ctrl+S " : "") + (!panelBound ? "Ctrl+F" : ""), 15, Gold)); if (notice != "") Add(Text(notice, 14, Gold));
         if (tab != 4) Add(Row(Text(L("Валюта    ", "Display    "), 14, Muted), Row(Market.Units.Select(u => Btn(u, () => { ClearLabels(); s.Units[tab] = u; Save(); Draw(); }, u == Unit)).ToArray())));
         if (tab < 3 || tab == 5) Prices(); else if (tab == 3) Loot(); else Options();
     }
-    string Key(int i) => "Ctrl+Alt+" + s.Keys.Split(' ')[i];
     bool reading;
-    async Task Read(int mode)
+    async Task Read(int mode)
     {
         if (mode >= 6) { await Scan(mode == 6 ? 1 : mode == 7 ? 2 : 5); return; }
         if (mode == 3) { ClearLabels(); if (IsVisible && WindowState != WindowState.Minimized) Hide(); else { Show(); WindowState = WindowState.Normal; Activate(); } return; }
         if (reading) return; reading = true;
-        try
+        try
         {
             if (mode == 1) Accept(Clipboard.GetText());
-            else
+            else
             {
                 ClearLabels();
                 using var bmp = Desktop.Capture(mode, out var cursor);
-                if (mode == 2)
-                {
-                    var text = await Desktop.Recognize(bmp, s.Ru);
-                    if (!Logic.ReadLines(text, market, Local).Any() && Logic.Island(text) == null)
-                    {
-                        try
-                        {
-                            var other = await Desktop.Recognize(bmp, !s.Ru);
-                            if (Logic.ReadLines(other, market, Local).Any() || Logic.Island(other) != null) text = other;
-                        }
-                        catch (Exception error) when (error.Message.StartsWith("Windows OCR")) { }
-                    }
-                    Accept(text, true);
+                if (mode == 2)
+                {
+                    var text = await Desktop.Recognize(bmp, s.Ru);
+                    if (!Logic.ReadLines(text, market, Local).Any() && Logic.Island(text) == null)
+                    {
+                        try
+                        {
+                            var other = await Desktop.Recognize(bmp, !s.Ru);
+                            if (Logic.ReadLines(other, market, Local).Any() || Logic.Island(other) != null) text = other;
+                        }
+                        catch (Exception error) when (error.Message.StartsWith("Windows OCR")) { }
+                    }
+                    Accept(text, true);
                 }
-                else
+                else
                 {
                     using var center = mode == 5 ? bmp.Clone(new System.Drawing.Rectangle(Math.Clamp(cursor.X - 20, 0, bmp.Width - 40), Math.Clamp(cursor.Y - 20, 0, bmp.Height - 40), 40, 40), bmp.PixelFormat) : null;
                     var hash = Desktop.Fingerprint(center ?? bmp);
-                    if (mode == 4)
+                    if (mode == 4)
                     {
                         if (pick.Rare || market.Find(pick.Name) == null) throw new Exception(L("Выберите предмет", "Select an item"));
                         s.Icons[pick.Name] = hash; Save(); Popup("✓ " + pick.Name);
-                    }
-                    else
+                    }
+                    else
                     {
                         var match = Desktop.Match(hash, s.Icons);
-                        if (match == null)
+                        if (match == null)
                         {
                             var cells = await Task.Run(() => new Vision(bmp).Scan(Vision.Templates.Value));
                             var nearest = cells.FirstOrDefault(c => c.Box.Contains(cursor));
-                            if (nearest != null)
-                            {
-                                if (nearest.Amount == null) { Popup(TitleOf(nearest.Name), Money(market.Price(new(nearest.Name))) + " " + Unit + L(" / шт.  × ?", " / ea  × ?")); return; }
-                                match = nearest.Amount + "x " + nearest.Name;
+                            if (nearest != null)
+                            {
+                                if (nearest.Amount == null) { Popup(TitleOf(nearest.Name), Money(market.Price(new(nearest.Name))) + " " + Unit + L(" / шт.  × ?", " / ea  × ?")); return; }
+                                match = nearest.Amount + "x " + nearest.Name;
                             }
                         }
                         if (match == null) Popup(L("Значок неизвестен", "Unknown icon")); else Accept(match);
                     }
                 }
             }
-        }
+        }
         catch (Exception e) { Popup(e.Message); }
         finally { reading = false; }
     }
     Window? tip;
-    void Popup(string title, string sub = "")
+    void Popup(string title, string sub = "")
     {
         tip?.Close();
-        var win = tip = new Window
-        {
-            WindowStyle = WindowStyle.None,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            Width = 340 * s.Zoom,
-            Topmost = true,
-            ShowActivated = false,
-            ShowInTaskbar = false,
-            Background = B(Dark),
-            Opacity = s.Alpha,
+        var win = tip = new Window
+        {
+            WindowStyle = WindowStyle.None,
+            ResizeMode = ResizeMode.NoResize,
+            SizeToContent = SizeToContent.Height,
+            Width = 340 * s.Zoom,
+            Topmost = true,
+            ShowActivated = false,
+            ShowInTaskbar = false,
+            Background = B(Dark),
+            Opacity = s.Alpha,
             IsHitTestVisible = false,
-            Content = new Border { Padding = new(14), BorderBrush = B(Gold), BorderThickness = new(1), Child = Stack(Text(title, 18 * s.Zoom, Gold), Text(sub, 16 * s.Zoom), Text($"PoE2Scout · {s.League} · {Stamp}", 12, Muted)) }
+            Content = new Border { Padding = new(14), BorderBrush = B(Gold), BorderThickness = new(1), Child = Stack(Text(title, 18 * s.Zoom, Gold), Text(sub, 16 * s.Zoom), Text($"PoE2Scout · {s.League} · {Stamp}", 12, Muted)) }
         };
         win.SourceInitialized += (_, _) => Desktop.PassThrough(new WindowInteropHelper(win).Handle); win.Show();
         var cursor = Desktop.Position; var area = Desktop.Area;
-        void Place()
+        void Place()
         {
             var dpi = VisualTreeHelper.GetDpi(win).DpiScaleX;
             var p = Desktop.Fit(area, new(cursor.X + 23, cursor.Y + 24), (int)(win.ActualWidth * dpi), (int)(win.ActualHeight * dpi));
@@ -243,3 +225,4 @@ partial class Panel : Window
         timer.Tick += (_, _) => { timer.Stop(); if (win.IsVisible) win.Close(); }; timer.Start();
     }
 }
+

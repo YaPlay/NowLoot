@@ -14,7 +14,7 @@ partial class Panel
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3), MaxResponseContentBufferSize = 180000000 };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("NowLoot/0.2.0");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("NowLoot/0.2.1");
             using var res = await http.GetAsync("https://api.github.com/repos/YaPlay/NowLoot/releases/latest");
             if ((int)res.StatusCode == 404) { if (manual) Popup(L("Пока нет релизов", "No releases yet")); return; }
             res.EnsureSuccessStatusCode();

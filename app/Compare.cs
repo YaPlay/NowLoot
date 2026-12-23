@@ -14,7 +14,7 @@ partial class Panel
         var known = list.Where(x => Score(x) != null).ToList();
         string headline = tab switch { 1 => L("Экспедиция · лучшая награда", "Expedition · best reward"), 2 => L("Ритуал · лучший вариант", "Ritual · best option"), _ => L("Тайник · частичная сумма", "Stash · partial total") };
         var total = tab == 5 ? (known.Count == 0 ? null : known.Sum(Known)) : best;
-        var tools = Row(Btn("▣ " + Key(tab == 1 ? 5 : tab == 2 ? 6 : 7), () => _ = Scan(tab)), Btn(L("Очистить", "Clear"), () => { ClearLabels(); list.Clear(); correcting=null; inputOpen=false; island = clue = notice = ""; remnantLines = []; Draw(); }));
+        var tools = Row(Btn(L("▣ Повторить", "▣ Rescan"), () => _ = Scan(tab)), Btn(L("Очистить", "Clear"), () => { ClearLabels(); list.Clear(); correcting = null; inputOpen = false; island = clue = notice = ""; remnantLines = []; Draw(); }));
         tools.Children.Add(Btn(inputOpen ? L("Свернуть", "Collapse") : L("+ Добавить", "+ Add"), () => { inputOpen = !inputOpen; correcting = null; Draw(); })); if (tab == 2) tools.Children.Add(Btn(ratio ? L("За 1 000 дани", "Per 1,000 Tribute") : L("По стоимости", "By value"), () => { ClearLabels(); perThousand = !perThousand; Draw(); }, ratio));
         Add(Box(Row(Text(headline, 18), Text(Money(total) + " " + Unit + (ratio ? " / 1k" : ""), 22, Gold)), Row(Text($"{known.Count} / {list.Count}  " + L("оценено", "priced"), 14, Muted), tools)));
         if (list.Count == 0) return;
@@ -38,3 +38,4 @@ partial class Panel
         }
     }
 }
+

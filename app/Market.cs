@@ -62,7 +62,7 @@ public static class Disk
 public class Market
 {
     public static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = 16000000 };
-    static Market() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("NowLoot/0.2.0");
+    static Market() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("NowLoot/0.2.1");
     public const string Url = "https://api.poe2scout.com/poe2/Leagues";
     public DateTime Updated { get; set; }
     public string League { get; set; } = "";

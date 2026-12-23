@@ -52,17 +52,27 @@ partial class Panel
             double factor = Math.Min(frame.Width < 750 ? 3 : frame.Width < 1500 ? 1.5 : 1, (double)Windows.Media.Ocr.OcrEngine.MaxImageDimension / Math.Max(frame.Width, frame.Height));
             using var scaled = factor == 1 ? null : new Bitmap(frame, (int)(frame.Width * factor), (int)(frame.Height * factor));
             var lines = await Desktop.Lines(scaled ?? frame, ru);
-            var primary = string.Join("\n", lines.Select(l => l.Text)); if (Vision.Altar(lines, factor) == null && Logic.Island(primary)==null && !Logic.ReadLines(primary, market, Local).Any())
+            var primary = string.Join("\n", lines.Select(l => l.Text)); if (Vision.Altar(lines, factor) == null && Logic.Island(primary) == null && !Logic.ReadLines(primary, market, Local).Any())
             {
                 try
                 {
                     var other = await Desktop.Lines(scaled ?? frame, !ru);
-                    if (Logic.Island(string.Join("\n",other.Select(l=>l.Text)))!=null || Vision.Altar(other, factor) != null || Logic.ReadLines(string.Join("\n", other.Select(l => l.Text)), market, Local).Any())
+                    if (Logic.Island(string.Join("\n", other.Select(l => l.Text))) != null || Vision.Altar(other, factor) != null || Logic.ReadLines(string.Join("\n", other.Select(l => l.Text)), market, Local).Any())
                         lines = other;
                 }
                 catch (Exception error) when (error.Message.StartsWith("Windows OCR")) { }
             }
             var text = string.Join("\n", lines.Select(l => l.Text));
+            if (target == 2 && Logic.RitualTooltip(text) is Pick tooltip)
+            {
+                var priceLine = lines.LastOrDefault(l => Logic.Tribute(l.Text) == tooltip.Tribute);
+                if (priceLine != null)
+                {
+                    var b = priceLine.Box;
+                    spots.Add(new(new(tooltip), new((int)(b.X / factor), (int)(b.Y / factor), (int)(b.Width / factor), (int)(b.Height / factor)), true));
+                    return spots;
+                }
+            }
             if (target == 1)
             {
                 remnantLines = Logic.Remnants(text);
@@ -75,8 +85,8 @@ partial class Panel
                 var box = lines[i].Box;
                 spots.Add(new(new(p), new((int)(box.X / factor), (int)(box.Y / factor), (int)(box.Width / factor), (int)(box.Height / factor)), true));
             }
-            if (spots.Count > 0 || (target==1 && remnantLines.Length>0)) return spots;
-            if (target==2 && Vision.Altar(lines, factor) is { } grid)
+            if (spots.Count > 0 || (target == 1 && remnantLines.Length > 0)) return spots;
+            if (target == 2 && Vision.Altar(lines, factor) is { } grid)
             {
                 var items = await Task.Run(() => new Vision(frame).AltarCells(grid));
                 foreach (var item in items)
@@ -101,9 +111,9 @@ partial class Panel
         if (spots.Count > 0) pick = spots[0].Reward.Pick;
         else if (island.StartsWith("Olroth") || island.StartsWith("Олрот")) pick = new("Olroth's Resolve");
         else pick = new("");
-        notice = spots.Count > 0 && spots.All(x => x.Reward.Pick.Name == "") ? L("По силуэту цена неизвестна. Наведите на вещь и нажмите ", "Unknown equipment. Hover and press ") + Key(1) : spots.Count > 0 ? L("Проверьте совпадения. «?» означает, что количество или цена неизвестны.", "Check matches. A ? indicates missing quantity or price.") :
+        notice = spots.Count > 0 && spots.All(x => x.Reward.Pick.Name == "") ? L("По силуэту цена неизвестна. Наведите на вещь и нажмите ", "Unknown equipment. Hover and press ") + "Ctrl+S" : spots.Count > 0 ? L("Проверьте совпадения. «?» означает, что количество или цена неизвестны.", "Check matches. A ? indicates missing quantity or price.") :
             island != "" ? L("Введите возможную награду и её шанс.", "Enter a possible drop and its probability.") :
-            L("Цена неизвестна. Наведите на предмет и нажмите ", "Unknown price. Hover over an item and press ") + Key(1) + L(" или скопируйте и нажмите ", " or copy and press ") + Key(0);
+            L("Цена неизвестна. Наведите на предмет и нажмите ", "Unknown price. Hover over an item and press ") + "Ctrl+S";
     }
     decimal? Known(Reward r) => r.CountKnown ? market.Expected(r) : null;
     void ShowLabels(RectI bounds, List<Spot> spots)
@@ -129,7 +139,7 @@ partial class Panel
         var handle = new WindowInteropHelper(win).Handle;
         Desktop.SetWindowPos(handle, -1, bounds.X, bounds.Y, bounds.Width, bounds.Height, 16);
         var scale = VisualTreeHelper.GetDpi(win).DpiScaleX;
-        bool ratio=tab==2&&perThousand; var best = spots.Max(x => Logic.Score(market,x.Reward,ratio));
+        bool ratio = tab == 2 && perThousand; var best = spots.Max(x => Logic.Score(market, x.Reward, ratio));
         string unit = Unit switch { "Exalted" => "ex", "Divine" => "div", "Chaos" => "c", _ => "vaal" };
         void Label(string value, double x, double y, bool highlighted, double size)
         {
@@ -150,7 +160,7 @@ partial class Panel
         foreach (var spot in spots)
         {
             var b = spot.Box;
-            var price = Logic.Score(market,spot.Reward,ratio);
+            var price = Logic.Score(market, spot.Reward, ratio);
             var value = price / market.Rate(Unit);
             string txt = value == null ? "?" : Brief(value) + " " + unit;
             if (!spot.Reward.CountKnown && market.Price(spot.Reward.Pick) / market.Rate(Unit) is decimal each)
@@ -158,7 +168,7 @@ partial class Panel
             if (spot.Text) Label(txt, b.Right + 86 > bounds.Width ? b.Left - 82 : b.Right + 6, b.Y - 2, price != null && price == best, Math.Clamp(b.Height, 12, 20));
             else Label(txt, b.X, b.Bottom - Math.Clamp(b.Height * .32, 16, 24), price != null && price == best, Math.Clamp(b.Width * .18, 10, 16));
         }
-        var known = spots.Where(x => Logic.Score(market,x.Reward,ratio) != null).ToList(); if(ratio)unit+="/1k";
+        var known = spots.Where(x => Logic.Score(market, x.Reward, ratio) != null).ToList(); if (ratio) unit += "/1k";
         var summary = tab == 5 ? L("Тайник · частичная сумма ", "Stash · partial total ") + Money(known.Count > 0 ? known.Sum(x => Known(x.Reward)) : null) :
             L("Лучшая награда ", "Best reward ") + Money(best);
         Label($"NowLoot   ·   {summary} {Unit}    {known.Count}/{spots.Count}    ·    {Stamp}", 24, 18, false, 16);

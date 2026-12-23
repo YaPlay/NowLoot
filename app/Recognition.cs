@@ -79,6 +79,17 @@ public static partial class Logic
             yield return (p with { Name = item.Name ?? item.Text, Tribute = tribute }, i);
         }
     }
+    public static Pick? RitualTooltip(string text)
+    {
+        var m = Regex.Match(text, @"(?i)\b(\d{1,2})\s*/\s*20\b");
+        if (!m.Success || !Regex.IsMatch(text, @"(?i)размер стопки|stack size") ||
+            !Regex.IsMatch(text, @"(?i)новым случайным свойством|new random modifier")) return null;
+        int count = int.Parse(m.Groups[1].Value);
+        var costs = text.Split('\n').Select(Tribute).Where(x => x > 0).Distinct().ToArray();
+        if (count is < 1 or > 20 || costs.Length != 1 || Regex.IsMatch(text, @"(?i)большая сфера|совершенная сфера|greater chaos|perfect chaos")) return null;
+        return new Pick("Chaos Orb", count, costs[0]);
+    }
     public static decimal? Score(Market m, Reward r, bool perThousand) => !r.CountKnown ? null : perThousand
         ? r.Pick.Tribute > 0 ? m.Price(r.Pick) * 1000 / r.Pick.Tribute : null : m.Expected(r);
 }
+

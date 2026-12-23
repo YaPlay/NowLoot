@@ -42,3 +42,5 @@ if (args.Contains("--live"))
 Check(Logic.Score(demo,new(new("Divine Orb"),CountKnown:false),false)==null,"unreadable count excluded");
 Check(Logic.ReadLines("lx Iron Rune\n6x Chaos Orb",demo,p=>p).Sum(x=>x.Pick.Count)==7,"OCR stack multiplicity");
 Check(Logic.ReadLines("Сфера хаоса\nРазмер стопки: 12/20",demo,p=>p).Single().Pick.Count==12,"tooltip stack");
+Check(Logic.RitualTooltip("8/20\nРазмер стопки:\nновым случайным свойством\n0 дани\n14 дани")==new Pick("Chaos Orb",8,14),"RU favour and zero balance");
+Check(Logic.RitualTooltip("8/20\nРазмер стопки:\nновым случайным свойством\n85 дани\n14 дани")==null,"ambiguous tribute");

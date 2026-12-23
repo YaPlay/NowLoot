@@ -13,7 +13,7 @@ partial class Panel
             try
             {
                 for (int i = 0; i < 6; i++) { window.tab = i; window.Draw(); window.UpdateLayout(); }
-                window.tab = 0;
+                window.priceBound = window.panelBound = true; window.tab = 0;
                 if (File.Exists("preview.json"))
                 {
                     window.market = Disk.Read<Market>(Path.GetFullPath("preview.json"))!;
@@ -33,7 +33,7 @@ partial class Panel
                 if (window.layer.ActualWidth < 100 || window.layer.Content is not System.Windows.Controls.Canvas tags || tags.Children.Count != 2) throw new Exception("Price labels");
                 window.ClearLabels();
                 if (Desktop.Fit(new(-3440, 0, 3440, 1440), new(-1, 1420), 320, 120) != new System.Drawing.Point(-320, 1320)) throw new Exception("fit");
-                if (!Desktop.RegisterHotKey(window.hwnd, 19, 0x4003, 'Q')) throw new Exception("hotkey");
+                if (!Desktop.RegisterHotKey(window.hwnd, 19, 0x4003, 'J')) throw new Exception("hotkey");
                 Desktop.UnregisterHotKey(window.hwnd, 19);
                 using var bmp = new System.Drawing.Bitmap(800, 130);
                 using (var g = System.Drawing.Graphics.FromImage(bmp))
@@ -57,3 +57,4 @@ partial class Panel
         return app.Run();
     }
 }
+

@@ -1,18 +1,18 @@
 using System.Windows.Controls;
-namespace NowLoot;
-
+namespace NowLoot;
+
 partial class Panel
 {
     int period;
     string filter = "";
     Run? editing;
-    void Log(Pick p, decimal value)
+    void Log(Pick p, decimal value)
     {
         s.Started ??= DateTime.Now; s.Income += value;
         s.Bag.Add($"{p.Name} × {p.Count} (+{N(value)} ex)");
         Save(); Draw();
     }
-    void Loot()
+    void Loot()
     {
         var now = DateTime.Now;
         var all = s.Runs.Where(r => r.League == s.League).OrderByDescending(r => r.End).ToList();
@@ -28,7 +28,7 @@ partial class Panel
         var mins = Edit(r == null ? (s.Started == null ? "" : N(Math.Max(.01m, (decimal)(now - s.Started.Value).TotalMinutes))) : N(r.Minutes), 77);
         var income = Edit(N(r?.Income ?? s.Income), 116); var cost = Edit(N(r?.Cost ?? 0), 114);
         var notes = Edit(r?.Notes ?? string.Join(", ", s.Bag), 405);
-        void Record()
+        void Record()
         {
             if (name.Text.Trim() == "" || !DateTime.TryParse(time.Text, out var end) || !Num(mins, out var duration) || duration <= 0 || !Num(income, out var inc) || !Num(cost, out var spent)) { Invalid(); return; }
             var entry = new Run(s.League, r?.Session ?? s.Session, name.Text.Trim(), end, duration, inc, spent, notes.Text);
@@ -51,11 +51,10 @@ partial class Panel
         foreach (var x in shown) Add(Box(Row(Text(x.Name, 17, Gold), Text(Money(x.Profit) + " " + Unit, 17, Mint), Btn(L("Изменить", "Edit"), () => { editing = x; Draw(); })),
             Text($"{x.End:g}   ·   {N(x.Minutes)} min    ·    {Money(x.Income)} − {Money(x.Cost)}", 14, Muted), Text(x.Notes, 14)));
     }
-    void Options()
+    void Options()
     {
-        var keys = Edit(s.Keys, 240);
         var leagueButtons = Row();
-        foreach (var league in leagues) leagueButtons.Children.Add(Btn(league.Value, () =>
+        foreach (var league in leagues) leagueButtons.Children.Add(Btn(league.Value, () =>
         {
             if (reading || busy || s.League == league.Value) return;
             if (s.Started != null) { Popup(L("Сначала завершите карту", "Finish your map first")); return; }
@@ -64,19 +63,13 @@ partial class Panel
         Add(Box(Text(L("Лига", "League"), 18, Gold), leagueButtons,
             Row(Text(L("Прозрачность", "Opacity")), Btn("−", () => Adjust(-.05, 0)), Text($"{s.Alpha:P0}"), Btn("+", () => Adjust(.05, 0)),
                 Text(L("Масштаб", "Scale")), Btn("−", () => Adjust(0, -.1)), Text($"{s.Zoom:P0}"), Btn("+", () => Adjust(0, .1)))),
-            Box(Text("Ctrl + Alt", 18, Gold), Text(L("Буфер  /  OCR  /  Панель  /  Запомнить значок  /  Найти значок  /  Экспедиция  /  Ритуал  /  Тайник", "Clipboard  /  OCR  /  Panel  /  Learn icon  /  Match icon  /  Expedition  /  Ritual  /  Stash"), 14),
-                Row(keys, Btn(L("Применить", "Apply"), () =>
-                {
-                    var k = keys.Text.ToUpperInvariant();
-                    if (!Regex.IsMatch(k, "^[A-Z]( [A-Z]){7}$") || k.Split(' ').Distinct().Count() != 8) { Invalid(); return; }
-                    notice = ""; s.Keys = k; BindKeys(); Save(); Draw();
-                })), Text(L("Одно чтение по нажатию. OCR берёт область 1120 × 800 у курсора. Для значка выберите предмет и наведите курсор на центр иконки.", "One read per press. OCR captures 1120 × 800 around the pointer. Select an item and aim at the icon centre to learn it."), 14, Muted)));
+            Box(Text("Ctrl+S  ·  " + L("Показать цену", "Show price") + "      Ctrl+F  ·  " + L("Окно", "Window"), 16, Gold), Row(Btn(L("Из буфера", "Clipboard"), () => _ = Read(1)), Btn(L("Запомнить значок", "Learn icon"), () => _ = Read(4)), Btn(L("Значок", "Icon"), () => _ = Read(5)))));
         var local = Edit("", 205); var en = Edit("", 210);
-        Add(Box(Text(L("Словарь   /   RU → EN", "Dictionary   /   RU → EN"), 16, Gold), Row(local, en, Btn(L("Сохранить", "Save"), () =>
+        Add(Box(Text(L("Словарь   /   RU → EN", "Dictionary   /   RU → EN"), 16, Gold), Row(local, en, Btn(L("Сохранить", "Save"), () =>
         {
             if (local.Text.Trim() == "" || market.Find(en.Text) == null) { Invalid(); return; }
             s.Aliases[Logic.Canon(local.Text).ToLowerInvariant()] = en.Text; Save(); Popup("✓ " + en.Text);
-        }))), Row(Text("NowLoot  0.2.0"), Btn(L("Проверить обновления", "Check for updates"), () => _ = Updates(true))),
+        }))), Row(Text("NowLoot  0.2.1"), Btn(L("Проверить обновления", "Check for updates"), () => _ = Updates(true))),
             Text("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.", 13, Muted));
     }
     void Adjust(double a, double z) { s.Alpha = Math.Clamp(s.Alpha + a, .45, 1); s.Zoom = Math.Clamp(s.Zoom + z, .7, 1.5); Save(); Draw(); }
