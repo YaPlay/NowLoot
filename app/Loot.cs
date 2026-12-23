@@ -69,7 +69,7 @@ partial class Panel
         {
             if (local.Text.Trim() == "" || market.Find(en.Text) == null) { Invalid(); return; }
             s.Aliases[Logic.Canon(local.Text).ToLowerInvariant()] = en.Text; Save(); Popup("✓ " + en.Text);
-        }))), Row(Text("NowLoot  0.2.2"), Btn(L("Проверить обновления", "Check for updates"), () => _ = Updates(true))),
+        }))), Row(Text("NowLoot  0.2.3"), Btn(L("Проверить обновления", "Check for updates"), () => _ = Updates(true))),
             Text("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.", 13, Muted));
     }
     void Adjust(double a, double z) { s.Alpha = Math.Clamp(s.Alpha + a, .45, 1); s.Zoom = Math.Clamp(s.Zoom + z, .7, 1.5); Save(); Draw(); }

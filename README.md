@@ -1,6 +1,6 @@
 # NowLoot
 
-Бесплатная самостоятельная панель для Path of Exile 2. Windows 10 x64 (2004, сборка 19041 или новее) и Windows 11 x64. Русский и английский интерфейс. **0.2.2 · тестовая сборка**.
+Бесплатная самостоятельная панель для Path of Exile 2. Windows 10 x64 (2004, сборка 19041 или новее) и Windows 11 x64. Русский и английский интерфейс. **0.2.3 · тестовая сборка**.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 

@@ -50,28 +50,33 @@ sealed partial class Vision
     }
     public IEnumerable<Cell> Gear((double X, double Y, double Step) grid, Dictionary<string, byte[]> gear)
     {
-        for (int h = 1; h <= 4; h++) for (int y = 0; y <= 10 - h; y++) for (int x = 0; x < 11; x++)
+        foreach (var group in gear.GroupBy(t => t.Key.Split('|')[0]))
         {
-            var box = new Rectangle((int)Math.Round(grid.X + x * grid.Step), (int)Math.Round(grid.Y + y * grid.Step), (int)Math.Round(2 * grid.Step), (int)Math.Round(h * grid.Step));
-            if (box.Left < 0 || box.Top < 0 || box.Bottom > height || box.Right > width) continue;
-            var input = GearPrint(box);
-            if (input.Average(v => (int)v) < 1.5) continue;
-            var ranks = gear.Where(t => t.Key.StartsWith(h + "|")).Select(t =>
+            var w = group.Key.StartsWith("s") ? 1 : 2;
+            int h = int.Parse(group.Key.TrimStart('s'));
+            for (int y = 0; y <= 10 - h; y++) for (int x = 0; x <= 12 - w; x++)
             {
-                int diff = 0; for (int i = 0; i < input.Length; i++) diff += Math.Abs(t.Value[i] - input[i]);
-                return (name: t.Key[2..], err: diff * 8d / input.Length);
-            }).OrderBy(p => p.err).Take(2).ToArray();
-            if (ranks.Length == 2 && ranks[0].err < 24) yield return new(box, ranks[0].name, ranks[0].err, ranks[1].err - ranks[0].err, 1);
+                var box = new Rectangle((int)Math.Round(grid.X + x * grid.Step), (int)Math.Round(grid.Y + y * grid.Step), (int)Math.Round(w * grid.Step), (int)Math.Round(h * grid.Step));
+                if (box.Left < 0 || box.Top < 0 || box.Bottom > height || box.Right > width) continue;
+                var input = GearPrint(box);
+                if (input.Average(v => (int)v) < 1.5) continue;
+                var ranks = group.Select(t =>
+                {
+                    int diff = 0; for (int i = 0; i < input.Length; i++) diff += Math.Abs(t.Value[i] - input[i]);
+                    return (name: t.Key[(group.Key.Length + 1)..], err: diff * 8d / input.Length);
+                }).OrderBy(p => p.err).Take(2).ToArray();
+                if (ranks.Length == 2 && ranks[0].err < 24) yield return new(box, ranks[0].name, ranks[0].err, ranks[1].err - ranks[0].err, 1);
+            }
         }
-    }
 
+    }
     static readonly Lazy<Dictionary<string, byte[]>> Equipment = new(() => Logic.Rows("gear.tsv").ToDictionary(row => row[0], row => Convert.FromBase64String(row[1])));
     public List<Cell> ReadAltar((double X, double Y, double Step) grid)
     {
         var hits = new List<Cell>();
-        foreach (var c in Gear(grid, Equipment.Value).Where(c => c.Error < 14 && c.Gap > 4).OrderBy(c => c.Error))
+        foreach (var c in Gear(grid, Equipment.Value).Where(c => (c.Error < 14 && c.Gap > 4 || c.Box.Width == c.Box.Height && c.Box.Width < grid.Step * 1.1 && c.Error < 20 && c.Gap > 6 && c.Name.EndsWith(" Ring") || c.Error < 6 && c.Gap > 1.5 && c.Gap > c.Error * .38) && !c.Name.StartsWith("INCOMPLETE")).OrderBy(c => c.Error))
         {
-            if (!hits.Any(h => h.Box.Contains(c.Box.X + c.Box.Width / 2, c.Box.Y + c.Box.Height / 2))) hits.Add(c);
+            if (!hits.Any(h => Rectangle.Intersect(h.Box, c.Box) is { Width: > 4, Height: > 4 })) hits.Add(c);
         }
         var side = (int)Math.Round(grid.Step * .94);
         if (side < 25) return hits;
@@ -85,7 +90,7 @@ sealed partial class Vision
             var hit = Classify(b, Templates.Value);
             int? n = Count(b) ?? Count(new Rectangle(b.X - 1, b.Y - 1, side + 2, side + 2));
             if (hit.Name.StartsWith("Omen of ") && hit.Error < 26 && hit.Gap > 1.85 ||
-               hit.Error < 26 && hit.Gap > 6 && (n != null || hit.Name == "Orb of Annulment"))
+               hit.Error < 26 && hit.Gap > 5.8 && (n != null || hit.Name == "Orb of Annulment" || hit.Name.StartsWith("Chaos Orb|")))
             {
                 var name = hit.Name;
                 if (name.Contains('|') && !name.StartsWith("Chaos Orb|") && !name.StartsWith("Exalted Orb|")) continue;
