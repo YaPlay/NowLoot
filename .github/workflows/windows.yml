@@ -1,0 +1,48 @@
+name: Windows x64
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Create a draft release for the tested version
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: ./pack/build.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NowLoot-win-x64
+          path: |
+            dist/NowLoot-Setup.exe
+            dist/NowLoot-Portable.zip
+            dist/SHA256SUMS.txt
+  draft:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: NowLoot-win-x64
+          path: dist
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = ([xml](Get-Content app/NowLoot.csproj -Raw)).Project.PropertyGroup.Version
+          gh release create "v$version" --target $env:GITHUB_SHA --draft --title "NowLoot $version" --notes-file CHANGELOG.md dist/NowLoot-Setup.exe dist/NowLoot-Portable.zip dist/SHA256SUMS.txt

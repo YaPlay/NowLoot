@@ -1,0 +1,9 @@
+NowLoot · independent free software
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+Path of Exile and game content belong to Grinding Gear Games. No game assets are bundled.
+Names and third-party data are excluded from the NowLoot MIT grant.
+Market data retrieved at runtime from PoE2Scout https://api.poe2scout.com/swagger
+Russian terminology checked against https://poe2db.tw/ru/
+Island clues https://games.gg/path-of-exile-2/guides/path-of-exile-2-island-rumours-explained/
+The portable package includes Microsoft .NET components. See DOTNET-LICENSE.txt
+and ThirdPartyNotices.txt. Windows OCR is provided by the operating system.
