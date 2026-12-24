@@ -28,7 +28,7 @@ partial class Panel
             var title = (r.Approximate ? "≈ " : "") + (top ? "◆  " : "") + (r.Pick.Name == "" ? L("Неизвестный предмет", "Unknown item") : TitleOf(r.Pick.Name));
             if (r.Route != "") title += "  ·  " + r.Route;
             var price = Money(value);
-            if (value == null) price = "?"; else price = Brief(value / market.Rate(Unit));
+            if (value == null) price = L("Нет данных", "No data"); else price = Brief(value / market.Rate(Unit));
             var col = tab switch { 1 => N(r.Chance) + "%", 2 => r.Pick.Tribute?.ToString() ?? "—", _ => Brief(market.Price(r.Pick) / r.Pick.Count / market.Rate(Unit)) };
             var row = Row(Col(title, w, top ? Gold : Light), Col(r.CountKnown ? r.Pick.Count.ToString() : "?", 48), Col(col, 92, Muted), Col(price, 100, top ? Mint : Light),
                 Btn("↗", () => { ClearLabels(); pick = r.Pick; tab = 0; notice = ""; Draw(); }),
@@ -38,5 +38,3 @@ partial class Panel
         }
     }
 }
-
-

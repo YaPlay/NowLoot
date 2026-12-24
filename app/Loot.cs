@@ -63,13 +63,14 @@ partial class Panel
         Add(Box(Text(L("Лига", "League"), 18, Gold), leagueButtons,
             Row(Text(L("Прозрачность", "Opacity")), Btn("−", () => Adjust(-.05, 0)), Text($"{s.Alpha:P0}"), Btn("+", () => Adjust(.05, 0)),
                 Text(L("Масштаб", "Scale")), Btn("−", () => Adjust(0, -.1)), Text($"{s.Zoom:P0}"), Btn("+", () => Adjust(0, .1)))),
-            Box(Text("Ctrl+S  ·  " + L("Показать цену", "Show price") + "      Ctrl+F  ·  " + L("Окно", "Window"), 16, Gold), Row(Btn(L("Из буфера", "Clipboard"), () => _ = Read(1)), Btn(L("Запомнить значок", "Learn icon"), () => _ = Read(4)), Btn(L("Значок", "Icon"), () => _ = Read(5)))));
+            Box(Text(ShortcutLabel(2) + "  ·  " + L("Показать цену", "Show price") + "      " + ShortcutLabel(3) + "  ·  " + L("Окно", "Window"), 16, Gold), Row(Btn(L("Из буфера", "Clipboard"), () => _ = Read(1)), Btn(L("Запомнить значок", "Learn icon"), () => _ = Read(4)), Btn(L("Значок", "Icon"), () => _ = Read(5)))));
+        ShortcutEditor();
         var local = Edit("", 205); var en = Edit("", 210);
         Add(Box(Text(L("Словарь   /   RU → EN", "Dictionary   /   RU → EN"), 16, Gold), Row(local, en, Btn(L("Сохранить", "Save"), () =>
         {
             if (local.Text.Trim() == "" || market.Find(en.Text) == null) { Invalid(); return; }
             s.Aliases[Logic.Canon(local.Text).ToLowerInvariant()] = en.Text; Save(); Popup("✓ " + en.Text);
-        }))), Row(Text("NowLoot  0.2.3"), Btn(L("Проверить обновления", "Check for updates"), () => _ = Updates(true))),
+        }))), Row(Text("NowLoot  0.2.5"), Btn(L("Проверить обновления", "Check for updates"), () => _ = Updates(true))),
             Text("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.", 13, Muted));
     }
     void Adjust(double a, double z) { s.Alpha = Math.Clamp(s.Alpha + a, .45, 1); s.Zoom = Math.Clamp(s.Zoom + z, .7, 1.5); Save(); Draw(); }

@@ -44,11 +44,11 @@ partial class Panel
         catch (Exception e) { notice = e.Message; Draw(); Popup(e.Message); }
         finally { Opacity = s.Alpha; reading = false; }
     }
-    bool ritualDetected;
+    bool ritualDetected, expeditionDetected, merchantDetected;
     async Task<List<Spot>> Analyse(Bitmap frame, int target, bool ru)
     {
         var spots = new List<Spot>();
-        ritualDetected = false;
+        ritualDetected = merchantDetected = false; expeditionDetected = target == 1;
         if (target == 2)
         {
             var result = await Task.Run(() =>
@@ -63,7 +63,7 @@ partial class Panel
                 {
                     var item = market.Find(c.Name);
                     if (item == null) continue;
-                    spots.Add(new(new(new(item.Name ?? item.Text, c.Amount ?? 1), Icon: true, CountKnown: c.Amount != null, Approximate: c.Approximate), c.Box, false));
+                    spots.Add(new(new(new(item.Text, c.Amount ?? 1), Icon: true, CountKnown: c.Amount != null, Approximate: c.Approximate), c.Box, false));
                 }
                 if (spots.Count > 0) return spots;
             }
@@ -84,6 +84,19 @@ partial class Panel
                 catch (Exception error) when (error.Message.StartsWith("Windows OCR")) { }
             }
             var text = string.Join("\n", lines.Select(l => l.Text));
+            expeditionDetected |= !ritualDetected && Regex.IsMatch(text, @"(?i)рунотворческ|rune\s*shape\s+combin|runesha[p]?e|(?:расплав|rune|flux|etcher|резец)[^\n]*\(\s*\d+\s*\)");
+            var recipes = RecipeRows(lines, factor);
+            if (recipes.Count > 0)
+            {
+                expeditionDetected = true;
+                return recipes;
+            }
+            var merchant = lines.FirstOrDefault(line => Regex.IsMatch(line.Text, @"(?i)[кх]упить.{0,5}продать|buys*/s*sell"));
+            if (merchant != null)
+            {
+                merchantDetected = true;
+                return await Task.Run(() => MerchantRows(new Vision(frame), merchant, factor));
+            }
             if (target == 2 && Logic.RitualTooltip(text) is Pick tooltip)
             {
                 var priceLine = lines.LastOrDefault(l => Logic.Tribute(l.Text) == tooltip.Tribute);
@@ -132,9 +145,9 @@ partial class Panel
         if (spots.Count > 0) pick = spots[0].Reward.Pick;
         else if (island.StartsWith("Olroth") || island.StartsWith("Олрот")) pick = new("Olroth's Resolve");
         else pick = new("");
-        notice = spots.Count > 0 && spots.All(x => x.Reward.Pick.Name == "") ? L("По силуэту цена неизвестна. Наведите на вещь и нажмите ", "Unknown equipment. Hover and press ") + "Ctrl+S" : spots.Count > 0 ? L("Проверьте совпадения. «?» означает, что количество или цена неизвестны.", "Check matches. A ? indicates missing quantity or price.") :
+        notice = spots.Count > 0 && spots.All(x => x.Reward.Pick.Name == "") ? L("По силуэту цена неизвестна. Наведите на вещь и нажмите ", "Unknown equipment. Hover and press ") + ShortcutLabel(2) : spots.Count > 0 ? L("Проверьте совпадения. «?» означает, что количество или цена неизвестны.", "Check matches. A ? indicates missing quantity or price.") :
             island != "" ? L("Введите возможную награду и её шанс.", "Enter a possible drop and its probability.") :
-            L("Цена неизвестна. Наведите на предмет и нажмите ", "Unknown price. Hover over an item and press ") + "Ctrl+S";
+            L("Цена неизвестна. Наведите на предмет и нажмите ", "Unknown price. Hover over an item and press ") + ShortcutLabel(2);
     }
     decimal? Known(Reward r) => r.CountKnown ? market.Expected(r) : null;
     void ShowLabels(RectI bounds, List<Spot> spots)
@@ -162,7 +175,7 @@ partial class Panel
         var scale = VisualTreeHelper.GetDpi(win).DpiScaleX;
         bool ratio = tab == 2 && perThousand; var best = spots.Max(x => Logic.Score(market, x.Reward, ratio));
         string unit = Unit switch { "Exalted" => "ex", "Divine" => "div", "Chaos" => "c", _ => "vaal" };
-        void Label(string value, double x, double y, bool highlighted, double size)
+        void Label(string value, double x, double y, bool highlighted, double size, RectI? avoid = null)
         {
             var tag = new Border
             {
@@ -174,6 +187,13 @@ partial class Panel
                 Child = new TextBlock { Text = value, FontSize = size / scale, FontWeight = FontWeights.Bold, Foreground = B(highlighted ? Dark : Light) }
             };
             tag.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (avoid is RectI title)
+            {
+                var tagWidth = tag.DesiredSize.Width * scale;
+                x = title.Right + 8;
+                if (x + tagWidth > bounds.Width) x = title.Left - tagWidth - 8;
+                if (x < 0) { x = title.Left; y = title.Bottom + 2; }
+            }
             Canvas.SetLeft(tag, Math.Clamp(x / scale, 0, Math.Max(0, bounds.Width / scale - tag.DesiredSize.Width)));
             Canvas.SetTop(tag, Math.Clamp(y / scale, 0, Math.Max(0, bounds.Height / scale - tag.DesiredSize.Height)));
             canvas.Children.Add(tag);
@@ -183,20 +203,18 @@ partial class Panel
             var b = spot.Box;
             var price = Logic.Score(market, spot.Reward, ratio);
             var value = price / market.Rate(Unit);
-            string txt = value == null ? "?" : Brief(value) + " " + unit;
+            string txt = value == null ? L("Нет данных", "No data") : Brief(value) + " " + unit;
             if (!spot.Reward.CountKnown && market.Price(spot.Reward.Pick) / market.Rate(Unit) is decimal each)
                 txt = Brief(each) + L("/шт", "/ea");
             if (spot.Reward.Approximate) txt = "≈" + txt;
-            if (spot.Text) Label(txt, b.Right + 86 > bounds.Width ? b.Left - 82 : b.Right + 6, b.Y - 2, price != null && price == best, Math.Clamp(b.Height, 12, 20));
-            else Label(txt, b.X, b.Bottom - Math.Clamp(b.Height * .32, 16, 24), price != null && price == best, Math.Clamp(b.Width * .18, 10, 13));
+            if (spot.Text) Label(txt, b.Right + 8, b.Y - 2, price != null && price == best, Math.Clamp(b.Height, 12, 20), b);
+            else if (!spot.Text) Label(txt, b.X, b.Bottom - Math.Clamp(b.Height * .32, 16, 24), price != null && price == best, Math.Clamp(b.Width * .18, 10, 13));
         }
         var known = spots.Where(x => Logic.Score(market, x.Reward, ratio) != null).ToList(); if (ratio) unit += "/1k";
         var summary = tab == 5 ? L("Тайник · частичная сумма ", "Stash · partial total ") + Money(known.Count > 0 ? known.Sum(x => Known(x.Reward)) : null) :
             L("Лучшая награда ", "Best reward ") + Money(best);
-        if (!ritualDetected) Label($"NowLoot   ·   {summary} {Unit}    {known.Count}/{spots.Count}    ·    {Stamp}", 24, 18, false, 16);
+        if (!ritualDetected && !merchantDetected && tab != 1) Label($"NowLoot   ·   {summary} {Unit}    {known.Count}/{spots.Count}    ·    {Stamp}", 24, 18, false, 16);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(9) };
         timer.Tick += (_, _) => { timer.Stop(); if (layer == win) ClearLabels(); }; timer.Start();
     }
 }
-
-

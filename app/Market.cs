@@ -62,7 +62,7 @@ public static class Disk
 public class Market
 {
     public static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = 16000000 };
-    static Market() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("NowLoot/0.2.3");
+    static Market() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("NowLoot/0.2.5");
     public const string Url = "https://api.poe2scout.com/poe2/Leagues";
     public DateTime Updated { get; set; }
     public string League { get; set; } = "";
@@ -72,12 +72,14 @@ public class Market
     public static string[] Units = ["Exalted", "Divine", "Chaos", "Vaal"];
     public Item? Find(string name)
     {
-        var hits = Items.Where(x => string.Equals(x.Text, name, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        var hits = Items.Where(x => string.Equals(x.Text, name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        if (hits.Length == 0) hits = Items.Where(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
         return hits.Length == 1 && hits[0].Name != "INCOMPLETE" ? hits[0] : null;
     }
-    public decimal? Rate(string unit) => unit == "Exalted" ? 1 : Positive(Find(unit + " Orb")?.CurrentPrice);
+    public decimal? Rate(string unit) => unit == "Exalted" ? 1 : Quote(Find(unit + " Orb"));
+    decimal? Quote(Item? item) => item == null ? null : Positive(item.CurrentPrice) ?? Positive(Direct.GetValueOrDefault(item.ItemId));
     static decimal? Positive(decimal? x) => x > 0 ? x : null;
-    public decimal? Price(Pick p) => p.Rare ? null : Positive(Find(p.Name)?.CurrentPrice) * p.Count;
+    public decimal? Price(Pick p) => p.Rare ? null : Quote(Find(p.Name)) * p.Count;
     public decimal? Expected(Reward r) => Price(r.Pick) * r.Chance / 100 - r.Cost;
     public decimal? Day(Item? item, DateOnly date, string unit)
     {

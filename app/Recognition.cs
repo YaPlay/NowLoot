@@ -68,7 +68,10 @@ public static partial class Logic
             text = Regex.Replace(text, @"(?i)^(?:[litі]|[иІ])\s*[хx×]\s+", "1x ");
             var m = Regex.Match(text, @"(?i)(?:^|\s)(\d{1,5})\s*[хx×]\s*(.+)$");
             if (m.Success) text = m.Groups[1].Value + "x " + m.Groups[2].Value;
+            var suffix = Regex.Match(text, @"^(.+?)\s*\(\s*([\dЗз]{1,5})\s*\)(?:\s*[,.;]?\s*\d+[.,]\d+\s*[a-zа-я]{1,5}|\s*[,.;])?$", RegexOptions.IgnoreCase);
             var p = local(Parse(text));
+            if (suffix.Success && int.TryParse(suffix.Groups[2].Value.Replace('З', '3').Replace('з', '3'), out int count) && count > 0)
+                p = local(new Pick(Canon(suffix.Groups[1].Value), count));
             if (market.Find(p.Name) is not Item item) continue;
             if (i + 1 < lines.Length && Regex.IsMatch(lines[i + 1], @"(?i)(?:stack size|размер стопки)\s*:?\s*\d+\s*/"))
             {
@@ -76,7 +79,7 @@ public static partial class Logic
                 if (int.TryParse(m2.Groups[1].Value, out var qty) && qty > 0) p = p with { Count = qty };
             }
             if (i + 1 < lines.Length && Regex.IsMatch(lines[i + 1], @"(?i)^\s*(?:стоимость|cost|цена|tribute\s*:|дань\s*:)")) tribute ??= Tribute(lines[i + 1]);
-            yield return (p with { Name = item.Name ?? item.Text, Tribute = tribute }, i);
+            yield return (p with { Name = item.Text, Tribute = tribute }, i);
         }
     }
     public static Pick? RitualTooltip(string text)
@@ -92,4 +95,3 @@ public static partial class Logic
     public static decimal? Score(Market m, Reward r, bool perThousand) => !r.CountKnown ? null : perThousand
         ? r.Pick.Tribute > 0 ? m.Price(r.Pick) * 1000 / r.Pick.Tribute : null : m.Expected(r);
 }
-

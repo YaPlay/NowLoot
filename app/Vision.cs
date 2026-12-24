@@ -23,7 +23,7 @@ sealed partial class Vision
         return r < 55 && g < 55 && b >= 14 && b >= r + 10 && b >= g + 9;
     }
     // An occupied slot has a dark blue inner corner next to two contrasting edges.
-    IEnumerable<Rectangle> Boxes()
+    internal IEnumerable<Rectangle> Boxes()
     {
         int limit = Math.Min(110, Math.Min(width, height) / 3);
         var seen = new List<Point>();
@@ -151,4 +151,3 @@ sealed partial class Vision
     }
     public static bool Reliable(Cell cell) => cell.Error < 22 && (cell.Gap >= 3 || cell.Amount != null && cell.Error < 16 && cell.Gap >= 1.5) && !cell.Name.Contains('|');
 }
-

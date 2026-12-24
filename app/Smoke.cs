@@ -13,7 +13,7 @@ partial class Panel
             try
             {
                 for (int i = 0; i < 6; i++) { window.tab = i; window.Draw(); window.UpdateLayout(); }
-                window.priceBound = window.panelBound = true; window.tab = 0;
+                window.tab = 0;
                 if (File.Exists("preview.json"))
                 {
                     window.market = Disk.Read<Market>(Path.GetFullPath("preview.json"))!;
@@ -27,7 +27,7 @@ partial class Panel
                     if (Environment.GetCommandLineArgs().Contains("--samples"))
                         await window.TestSamples();
                 }
-                window.tab = 2;
+                window.tab = 2; window.merchantDetected = window.ritualDetected = false;
                 window.ShowLabels(new(-20000, -20000, 640, 480), [new Spot(new Reward(new Pick("Divine Orb")), new(90, 90, 60, 60), false)]);
                 window.layer!.UpdateLayout();
                 if (window.layer.ActualWidth < 100 || window.layer.Content is not System.Windows.Controls.Canvas tags || tags.Children.Count != 2) throw new Exception("Price labels");
@@ -57,4 +57,3 @@ partial class Panel
         return app.Run();
     }
 }
-

@@ -9,6 +9,7 @@ namespace NowLoot;
 
 class State
 {
+    public Dictionary<int, Shortcut> Shortcuts { get; set; } = new() { [2] = new(2, 83), [3] = new(2, 70) };
     public bool Ru { get; set; } = true;
     public string League { get; set; } = "";
     public string[] Units { get; set; } = ["Exalted", "Exalted", "Exalted", "Exalted", "Exalted", "Exalted"];
@@ -92,7 +93,7 @@ partial class Panel : Window
     }
     IntPtr Hook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
     {
-        if (msg == 0x312) { handled = true; _ = (int)w == 2 ? CheckPrice() : Read(3); }
+        if (msg == 0x312 && registered.ContainsKey((int)w) && AllowedForeground() && !EditingShortcut) { handled = true; _ = (int)w == 2 ? CheckPrice() : Read((int)w); }
         return 0;
     }
     async Task Refresh(bool manual)
@@ -125,7 +126,7 @@ partial class Panel : Window
         DockPanel.SetDock(controls, Dock.Right); bar.Children.Add(controls); bar.Children.Add(head);
         var tabs = new[] { L("Оценка", "Price check"), L("Экспедиция ▣", "Expedition ▣"), L("Ритуал ▣", "Ritual ▣"), L("Добыча", "Loot & profit"), L("Настройки", "Settings"), L("Тайник ▣", "Stash ▣") };
         var nav = Row(tabs.Select((t, i) => Btn(t, () => { if (i is 1 or 2 or 5) { _ = Scan(i); return; } generation++; ClearLabels(); correcting = null; inputOpen = false; tab = i; notice = ""; Draw(); }, tab == i)).ToArray());
-        var top = Stack(bar, nav, Row(Btn(L("Показать цену", "Check price") + " · Ctrl+S", () => _ = CheckPrice()), Text("Ctrl+F · " + L("Окно", "Window"), 14, Muted)), Text(L("▣  Один снимок монитора по нажатию · анализ на компьютере", "▣  One monitor capture per press · processed locally"), 12, Muted));
+        var top = Stack(bar, nav, Row(Btn(L("Показать цену", "Check price") + " · " + ShortcutLabel(2), () => _ = CheckPrice()), Text(ShortcutLabel(3) + " · " + L("Окно", "Window"), 14, Muted)), Text(L("▣  Один снимок монитора по нажатию · анализ на компьютере", "▣  One monitor capture per press · processed locally"), 12, Muted));
         var dock = new DockPanel { Margin = new(20, 12, 16, 10), LayoutTransform = new ScaleTransform(s.Zoom, s.Zoom) };
         DockPanel.SetDock(top, Dock.Top); dock.Children.Add(top);
         var foot = Row(Btn("↻", () => _ = Refresh(true)), Text($"PoE2Scout   ·   {Stamp}   {status}", 13, Muted), Text(update, 13, Gold));
@@ -133,7 +134,7 @@ partial class Panel : Window
         body = new();
         dock.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Content = new Border { Child = dock, BorderThickness = new(1), BorderBrush = B("#625037") };
-        if (activeContext && (!priceBound || !panelBound)) Add(Text(L("Занято другим приложением · ", "Shortcut busy · ") + (!priceBound ? "Ctrl+S " : "") + (!panelBound ? "Ctrl+F" : ""), 15, Gold)); if (notice != "") Add(Text(notice, 14, Gold));
+        if (AllowedForeground() && !EditingShortcut && registered.Count != s.Shortcuts.Count) Add(Text(L("Недоступные сочетания · ", "Unavailable shortcuts · ") + string.Join(", ", s.Shortcuts.Where(x => !registered.ContainsKey(x.Key)).Select(x => x.Value.Label)), 15, Gold)); if (notice != "") Add(Text(notice, 14, Gold));
         if (tab != 4) Add(Row(Text(L("Валюта    ", "Display    "), 14, Muted), Row(Market.Units.Select(u => Btn(u, () => { ClearLabels(); s.Units[tab] = u; Save(); Draw(); }, u == Unit)).ToArray())));
         if (tab < 3 || tab == 5) Prices(); else if (tab == 3) Loot(); else Options();
     }
@@ -225,4 +226,3 @@ partial class Panel : Window
         timer.Tick += (_, _) => { timer.Stop(); if (win.IsVisible) win.Close(); }; timer.Start();
     }
 }
-

@@ -6,32 +6,25 @@ partial class Panel
 {
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindow(string? type, string title);
-    bool priceBound, panelBound, activeContext;
     readonly DispatcherTimer retryKeys = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    bool AllowedForeground()
+    {
+        var foreground = GetForegroundWindow();
+        return foreground != 0 && (foreground == hwnd || foreground == FindWindow(null, "Path of Exile 2"));
+    }
+    bool EditingShortcut => GetForegroundWindow() == hwnd && tab == 4 &&
+        System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.TextBox;
     void BindKeys()
     {
         void TryBind()
         {
-            var foreground = GetForegroundWindow();
-            bool allowed = foreground != 0 && (foreground == hwnd || foreground == FindWindow(null, "Path of Exile 2"));
-            if (!allowed)
-            {
-                if (priceBound) Desktop.UnregisterHotKey(hwnd, 2);
-                if (panelBound) Desktop.UnregisterHotKey(hwnd, 3);
-                priceBound = panelBound = activeContext = false;
-                return;
-            }
-            var old = (priceBound, panelBound);
-            bool entering = !activeContext;
-            activeContext = true;
-            if (!priceBound) priceBound = Desktop.RegisterHotKey(hwnd, 2, 0x4002, 'S');
-            if (!panelBound) panelBound = Desktop.RegisterHotKey(hwnd, 3, 0x4002, 'F');
-
-            if ((entering && (!priceBound || !panelBound)) || (!entering && old != (priceBound, panelBound))) Draw();
+            if (!AllowedForeground() || EditingShortcut) { ReleaseKeys(); return; }
+            RegisterKeys();
         }
         retryKeys.Tick += (_, _) => TryBind();
-        Closed += (_, _) => retryKeys.Stop();
-        retryKeys.Start(); TryBind();
+        Closed += (_, _) => { retryKeys.Stop(); ReleaseKeys(); };
+        retryKeys.Start();
+        TryBind();
     }
     async Task CheckPrice()
     {
@@ -40,20 +33,22 @@ partial class Panel
         try
         {
             ClearLabels(); tip?.Close();
-            var area = Desktop.ScreenBounds;
+            var game = FindWindow(null, "Path of Exile 2");
+            var area = game != 0 && GetForegroundWindow() == game
+                ? System.Windows.Forms.Screen.FromHandle(game).Bounds : Desktop.ScreenBounds;
             var pointer = Desktop.Position;
             Opacity = 0;
             await Task.Delay(65);
             using var frame = Desktop.CaptureMonitor(area);
             Opacity = s.Alpha;
             var spots = await Analyse(frame, 2, s.Ru);
-            if (spots.Count == 0) spots = await Analyse(frame, 5, s.Ru);
+            if (spots.Count == 0 && !ritualDetected && !merchantDetected) spots = await Analyse(frame, 5, s.Ru);
             if (spots.Count == 0) { Popup(L("Цена неизвестна", "Unknown price")); return; }
             var focus = spots.OrderBy(x => Math.Abs(x.Box.X + area.X - pointer.X) + Math.Abs(x.Box.Y + area.Y - pointer.Y)).First();
             var r = focus.Reward;
-            if (ritualDetected || r.Pick.Tribute != null || spots.Count > 1)
+            if (ritualDetected || expeditionDetected || merchantDetected || r.Pick.Tribute != null || spots.Count > 1)
             {
-                tab = ritualDetected || spots.Any(x => x.Reward.Pick.Tribute != null) ? 2 : spots.All(x => !x.Text) ? 5 : 1;
+                tab = ritualDetected || spots.Any(x => x.Reward.Pick.Tribute != null) ? 2 : expeditionDetected ? 1 : spots.All(x => !x.Text) ? 5 : 1;
                 Present(tab, spots); Draw(); ShowLabels(area, spots); return;
             }
             else { tab = 0; pick = r.Pick; notice = ""; Draw(); }
@@ -64,7 +59,3 @@ partial class Panel
         finally { Opacity = s.Alpha; reading = false; }
     }
 }
-
-
-
-

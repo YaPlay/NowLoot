@@ -45,3 +45,9 @@ Check(Logic.ReadLines("Сфера хаоса\nРазмер стопки: 12/20",
 Check(Logic.RitualTooltip("8/20\nРазмер стопки:\nновым случайным свойством\n0 дани\n14 дани")==new Pick("Chaos Orb",8,14),"RU favour and zero balance");
 Check(Logic.RitualTooltip("8/20\nРазмер стопки:\nновым случайным свойством\n85 дани\n14 дани")==null,"ambiguous tribute");
 Check(Logic.Rows("gear.tsv").All(row=>Convert.FromBase64String(row[1]).Length==360)&&Logic.Rows("gear.tsv").Count()>=200,"multi-cell unique profiles");
+var expedition = new Market { Items = [new(1, "Crackling Flux", null, 12), new(2, "Lesser Storm Rune", null, 3), new(3, "Lesser Resolve Rune", null, 7), new(4, "Arcanist's Etcher", null, 2), new(5, "Chaos Orb", null, 0)], Direct = new() { [5] = 2 } };
+var rewards = Logic.ReadLines("Искрящий расплав (1)\nМалая руна шторма (1)\nМалая руна решительности (1)\nРезец чародея (2)", expedition, p => p).Select(x => x.Pick).ToArray();
+Check(rewards.Length == 4 && rewards[3].Count == 2 && expedition.Price(rewards[3]) / expedition.Rate("Chaos") == 2, "RU Expedition counts and conversion");
+Check(Logic.ReadLines("Crackling Flux (1)\n2x Arcanist's Etcher", expedition, p => p).Sum(x => x.Pick.Count) == 3, "EN Expedition counts");
+Check(expedition.Price(new("Chaos Orb", 2)) == 4 && expedition.Price(new("unlisted")) == null, "current trade fallback and missing data");
+Check(Logic.ReadLines("Сфера хаоса (З)", expedition, p => p).Single().Pick.Count == 3, "OCR Cyrillic З as stack digit");
