@@ -4,6 +4,8 @@
 
 [Portable ZIP](https://github.com/YaPlay/NowLoot/releases/latest/download/NowLoot-Portable.zip) · [SHA-256](https://github.com/YaPlay/NowLoot/releases/latest/download/SHA256SUMS.txt) · [Все версии](https://github.com/YaPlay/NowLoot/releases)
 
+**[Оставить отзыв / Leave feedback](https://github.com/YaPlay/NowLoot/discussions/1)** · [Предложить идею / Suggest an idea](https://github.com/YaPlay/NowLoot/discussions/2) · [Сообщить об ошибке / Report a bug](https://github.com/YaPlay/NowLoot/discussions/3) · [Задать вопрос / Ask a question](https://github.com/YaPlay/NowLoot/discussions/4)
+
 Бесплатная самостоятельная панель для Path of Exile 2. Windows 10 x64 (2004, сборка 19041 или новее) и Windows 11 x64. Русский и английский интерфейс. **0.2.3**.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
