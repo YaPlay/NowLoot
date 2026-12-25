@@ -42,7 +42,14 @@ sealed partial class Vision
                 for (int i = box.X + x * box.Width / 10; i < box.X + (x + 1) * box.Width / 10; i++)
                 {
                     int p = pixels[j * width + i], a = (int)((uint)p >> 24);
-                    r += ((p >> 16) & 255) * a; g += ((p >> 8) & 255) * a; b += (p & 255) * a + 30 * (255 - a); n++;
+                    int red = (p >> 16) & 255, green = (p >> 8) & 255, blue = p & 255;
+                    // The red item background is absent from the catalogue icon.
+                    if (red is >= 24 and < 94 && green < 15 && blue < 15 && red > 3 * Math.Max(green, blue))
+                    {
+                        red = green = 0;
+                        blue = 30;
+                    }
+                    r += red * a; g += green * a; b += blue * a + 30 * (255 - a); n++;
                 }
             print.Add((byte)(r / n / 2040)); print.Add((byte)(g / n / 2040)); print.Add((byte)(b / n / 2040));
         }
@@ -74,7 +81,7 @@ sealed partial class Vision
     public List<Cell> ReadEquipment((double X, double Y, double Step) grid, int rows = 10)
     {
         var hits = new List<Cell>();
-        foreach (var c in Gear(grid, Equipment.Value, rows).Where(c => (c.Error < 14 && c.Gap > 4 || rows == 11 && c.Box.Width == c.Box.Height && c.Box.Width < grid.Step * 1.1 && c.Error < 23 && c.Gap > 8 && (c.Name.EndsWith(" Amulet") || c.Name.EndsWith(" Ring")) || c.Box.Width == c.Box.Height && c.Box.Width < grid.Step * 1.1 && c.Error < 20 && c.Gap > 6 && c.Name.EndsWith(" Ring") || c.Error < 6 && c.Gap > 1.5 && c.Gap > c.Error * .38) && !c.Name.StartsWith("INCOMPLETE")).OrderBy(c => c.Error))
+        foreach (var c in Gear(grid, Equipment.Value, rows).Where(c => (c.Error < 14 && c.Gap > 4 || rows == 10 && c.Error < 18 && c.Gap > 9 && c.Box.Width > grid.Step * 1.1 || rows == 11 && c.Box.Width == c.Box.Height && c.Box.Width < grid.Step * 1.1 && c.Error < 23 && c.Gap > 8 && (c.Name.EndsWith(" Amulet") || c.Name.EndsWith(" Ring")) || c.Box.Width == c.Box.Height && c.Box.Width < grid.Step * 1.1 && c.Error < 20 && c.Gap > 6 && c.Name.EndsWith(" Ring") || c.Error < 6 && c.Gap > 1.5 && c.Gap > c.Error * .38) && !c.Name.StartsWith("INCOMPLETE")).OrderBy(c => c.Error))
         {
             if (!hits.Any(h => Rectangle.Intersect(h.Box, c.Box) is { Width: > 4, Height: > 4 })) hits.Add(c);
         }
@@ -95,7 +102,7 @@ sealed partial class Vision
             if (blue > side * side / 50) yield return box;
         }
     }
-    public List<Cell> ReadAltar((double X, double Y, double Step) grid)
+    public List<Cell> ReadAltar((double X, double Y, double Step) grid, Dictionary<(int Row, int Col), (Cell Cell, double[] Shape)>? previous = null)
     {
         var hits = ReadEquipment(grid);
         var side = (int)Math.Round(grid.Step * .94);
@@ -106,7 +113,22 @@ sealed partial class Vision
             if (b.X < 0 || b.Y < 0 || b.Right > width || b.Bottom > height || hits.Any(h => h.Box.Contains(b.X + side / 2, b.Y + side / 2))) continue;
             int white = 0;
             for (int j = side / 15; j < side / 4; j++) for (int i = side / 15; i < side / 4; i++) if (White(b.X + i, b.Y + j)) white++;
-            if (white < side * side * .002) continue;
+            if (white < side * side * .002)
+            {
+                if (!DeferredSlot(b) && !OccupiedCorner(b)) continue;
+                var dim = MatchDeferred(b);
+                var count = Count(b, 70);
+                if (count != null && previous != null && previous.TryGetValue((row, col), out var saved) &&
+                    ShapeAgreement(OfferShape(b), saved.Shape) > .82)
+                {
+                    hits.Add(saved.Cell with { Box = b, Amount = count, Approximate = true });
+                    continue;
+                }
+                if (count != null && dim.Error < .37 && dim.Gap > .05 && !dim.Name.Contains('|'))
+                    hits.Add(dim with { Amount = count });
+                else if (count != null || OccupiedCorner(b)) hits.Add(new(b, "", 999, 0));
+                continue;
+            }
             var hit = Classify(b, Templates.Value);
             int? n = Count(b) ?? Count(new Rectangle(b.X - 1, b.Y - 1, side + 2, side + 2));
             if (hit.Name.StartsWith("Omen of ") && hit.Error < 26 && hit.Gap > 1.85 ||
@@ -116,6 +138,7 @@ sealed partial class Vision
                 if (name.Contains('|') && !name.StartsWith("Chaos Orb|") && !name.StartsWith("Exalted Orb|")) continue;
                 hits.Add(hit with { Name = name.Split('|')[0], Amount = n, Approximate = name.Contains('|') });
             }
+            else if (n != null || DeferredSlot(b)) hits.Add(new(b, "", 999, 0));
         }
         return hits;
     }

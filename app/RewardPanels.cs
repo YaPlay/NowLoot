@@ -13,19 +13,29 @@ partial class Panel
         var raw = string.Join("\n", lines.Select(line => line.Text.TrimEnd(' ', ',', '.', ';')));
         foreach (var (reward, index) in Logic.ReadLines(raw, market, Local)) known[index] = reward;
         var effects = Enumerable.Range(0, lines.Length).Where(i => RecipeEffect(lines[i].Text)).ToList();
-        if (effects.Count < 2) return [];
+        var anchors = effects.Concat(known.Keys).Distinct().ToList();
+        if (anchors.Count < 2) return [];
         // Reward names share a right edge. The separate hover tooltip does not.
-        var anchor = effects.OrderByDescending(i => effects.Count(j =>
+        var anchor = anchors.OrderByDescending(i => anchors.Count(j =>
             Math.Abs(lines[j].Box.Right - lines[i].Box.Right) < 28 * scale)).First();
         int edge = lines[anchor].Box.Right;
+        if (anchors.Count(i => Math.Abs(lines[i].Box.Right - edge) < 28 * scale) < 2) return [];
+        var partial = Enumerable.Range(0, lines.Length).Where(i => !known.ContainsKey(i) &&
+            known.Values.Any(p => {
+                return new[] { Logic.Display(p.Name, true), Logic.Display(p.Name, false) }.Any(title =>
+                    title.Length > 4 && lines[i].Text.StartsWith(title + " ", StringComparison.OrdinalIgnoreCase));
+            }));
+        var unknownRows = Enumerable.Range(0, lines.Length).Where(i =>
+            Regex.IsMatch(lines[i].Text, @"^.{3,}\(\s*\d{1,5}\s*\)\s*$"));
         var picks = effects.Where(i => Math.Abs(lines[i].Box.Right - edge) < 28 * scale)
-            .Concat(known.Keys.Where(i => lines[i].Box.Left < edge && Math.Abs(lines[i].Box.Right - edge) < 80 * scale))
+            .Concat(known.Keys).Concat(partial).Concat(unknownRows)
+            .Where(i => lines[i].Box.Left < edge && Math.Abs(lines[i].Box.Right - edge) < 100 * scale)
             .Distinct().OrderBy(i => lines[i].Box.Top);
         return picks.Select(i =>
         {
             var b = lines[i].Box;
             var p = known.GetValueOrDefault(i) ?? new Pick(lines[i].Text.Trim());
-            return new Spot(new Reward(p), new Rectangle((int)(b.X / scale), (int)(b.Y / scale),
+            return new Spot(new Reward(p, CountKnown: known.ContainsKey(i) || RecipeEffect(lines[i].Text)), new Rectangle((int)(b.X / scale), (int)(b.Y / scale),
                 (int)(b.Width / scale), (int)(b.Height / scale)), true);
         }).ToList();
     }

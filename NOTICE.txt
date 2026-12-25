@@ -17,3 +17,4 @@ item illustrations linked by PoE2Scout. It does not contain source PNG files.
 Game terminology and artwork are property of their respective rights holders.
 No screenshots, clipboard samples or personal device settings are included.
 gear.tsv uses the same source as icons.tsv for multi-slot equipment statistics.
+icons-all.tsv contains quantized icon color profiles from the PoE2Scout item catalogue, retrieved 25 December 2026. Icons with identical source artwork share one profile.

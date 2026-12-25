@@ -8,7 +8,7 @@ sealed partial class Vision
     // The balance is not the price of a reward.
     public static (double X, double Y, double Step)? Altar(Desktop.Line[] lines, double scale)
     {
-        var heading = lines.FirstOrDefault(l => Regex.IsMatch(l.Text, @"(?i)^\s*(favou?rs|подношения|милости|дары|награды|благосклонность)\s*$"));
+        var heading = lines.FirstOrDefault(l => Regex.IsMatch(l.Text, @"(?i)^\s*(favou?rs|подношения|милости|дары|награды|благосклонность)\W*$"));
         if (heading == null) return null;
         var center = heading.Box.X + heading.Box.Width / 2d;
         var balance = lines.FirstOrDefault(l => l.Box.Top > heading.Box.Bottom && l.Box.Top - heading.Box.Bottom < heading.Box.Height * 7 &&
@@ -17,6 +17,17 @@ sealed partial class Vision
         var y = (heading.Box.Y + heading.Box.Height / 2d) / scale;
         var step = ((balance.Box.Y + balance.Box.Height / 2d) / scale - y) / 1.45;
         return step is >= 18 and < 120 ? (center / scale - 6 * step, y + 2.22 * step, step) : null;
+    }
+    public static (double X, double Y, double Step)? AltarFromBalance(Desktop.Line[] lines, double scale)
+    {
+        var balance = lines.FirstOrDefault(line =>
+            Regex.IsMatch(line.Text, @"(?i)^\W*\d[\d\s,.]*(?:дани|tribute)\W*$") &&
+            line.Box.Height / scale >= 17 && line.Box.Width > line.Box.Height * 3);
+        if (balance == null) return null;
+        double step = balance.Box.Height / scale * 1.65;
+        double center = (balance.Box.Left + balance.Box.Width * .4) / scale;
+        double top = (balance.Box.Top + balance.Box.Height / 2d) / scale + step * .68;
+        return step is >= 26 and <= 100 ? (center - 6 * step, top, step) : null;
     }
     public List<Cell> AltarCells((double X, double Y, double Step) grid)
     {

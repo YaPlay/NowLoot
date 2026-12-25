@@ -51,3 +51,4 @@ Check(rewards.Length == 4 && rewards[3].Count == 2 && expedition.Price(rewards[3
 Check(Logic.ReadLines("Crackling Flux (1)\n2x Arcanist's Etcher", expedition, p => p).Sum(x => x.Pick.Count) == 3, "EN Expedition counts");
 Check(expedition.Price(new("Chaos Orb", 2)) == 4 && expedition.Price(new("unlisted")) == null, "current trade fallback and missing data");
 Check(Logic.ReadLines("Сфера хаоса (З)", expedition, p => p).Single().Pick.Count == 3, "OCR Cyrillic З as stack digit");
+Check(Logic.Rows("icons-all.tsv").Count() >= 900 && Logic.Rows("icons-all.tsv").All(x => Convert.FromBase64String(x[1]).Length == 243), "full PoE2Scout icon profiles");

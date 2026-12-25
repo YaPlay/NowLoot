@@ -77,6 +77,7 @@ sealed partial class Vision
         return result.ToArray();
     }
     public static readonly Lazy<Dictionary<string, byte[]>> Templates = new(() => Logic.Rows("icons.tsv").ToDictionary(x => x[0], x => Convert.FromBase64String(x[1])));
+    public static readonly Lazy<Dictionary<string, byte[]>> StashTemplates = new(() => Logic.Rows("icons-all.tsv").ToDictionary(x => x[0], x => Convert.FromBase64String(x[1])));
     public Cell Classify(Rectangle rect, Dictionary<string, byte[]> templates)
     {
         var values = new Dictionary<string, double>();
@@ -105,7 +106,7 @@ sealed partial class Vision
         foreach (var rect in Boxes())
         {
             var cell = Classify(rect, templates);
-            if (debug || cell.Error <= 25) found.Add(cell);
+            if (debug || cell.Error <= 28) found.Add(cell);
         }
         if (debug) return found;
         // Resolve shared currency artwork only on a verified three-tier currency grid.
@@ -140,14 +141,62 @@ sealed partial class Vision
                 supported.Add(c.Box);
         }
         var result = new List<Cell>();
-        foreach (var candidate in found.Where(x => x.Gap >= 1.5 || supported.Contains(x.Box)).OrderBy(x => x.Error))
+        foreach (var candidate in found.Where(x => x.Gap >= 1.5 ||
+                     x.Name.StartsWith("Diluted Liquid ", StringComparison.Ordinal) && x.Gap >= 1.25 ||
+                     supported.Contains(x.Box)).OrderBy(x => x.Error))
         {
             var c = candidate with { Amount = Count(candidate.Box) };
             if (!Reliable(c) && !supported.Contains(c.Box)) continue;
             if (result.Any(r => Math.Abs(r.Box.X - c.Box.X) < r.Box.Width * .5 && Math.Abs(r.Box.Y - c.Box.Y) < r.Box.Height * .5)) continue;
             result.Add(c);
         }
+        // Artwork and stack numbers can obscure a slot's top-left corner.
+        // Use the top edge of another occupied slot on the same row to retry.
+        foreach (var candidate in found.Where(c => c.Box.Width >= 45 && c.Error < 24).OrderBy(c => c.Error))
+        {
+            if (result.Any(r => r.Box.Contains(candidate.Box.X + candidate.Box.Width / 2, candidate.Box.Y + candidate.Box.Height / 2)))
+                continue;
+            var neighbour = result.Where(r => r.Name != "" && Math.Abs(r.Box.Y - candidate.Box.Y) <= r.Box.Height * .22 &&
+                Math.Abs(r.Box.Width - candidate.Box.Width) <= r.Box.Width * .25)
+                .OrderBy(r => Math.Abs(r.Box.Y - candidate.Box.Y)).FirstOrDefault();
+            if (neighbour == null) continue;
+            Cell? best = null;
+            for (int dx = -(int)(neighbour.Box.Width * .3); dx <= 4; dx += 2)
+            {
+                var box = new Rectangle(candidate.Box.X + dx, neighbour.Box.Y, neighbour.Box.Width, neighbour.Box.Height);
+                if (box.Left < 0 || box.Top < 0 || box.Right > width || box.Bottom > height) continue;
+                if (result.Any(r => Rectangle.Intersect(r.Box, box) is { Width: > 25, Height: > 25 })) continue;
+                var match = Classify(box, templates);
+                if (match.Error >= 13 || match.Gap < 3 || match.Name.Contains('|')) continue;
+                var amount = Count(box);
+                if (amount == null) continue;
+                if (best == null || match.Error < best.Error) best = match with { Amount = amount };
+            }
+            if (best != null) result.Add(best);
+        }
+        // A row of equally spaced occupied squares identifies the special currency
+        // tab's miscellaneous section, even when the artwork is ambiguous.
+        var possible = found.Where(c => c.Box.Width >= 45 && c.Error < 28 &&
+            Count(c.Box) != null && !result.Any(r => r.Box.Contains(c.Box.X + c.Box.Width / 2, c.Box.Y + c.Box.Height / 2)))
+            .OrderBy(c => c.Box.Top).ToList();
+        foreach (var cell in possible)
+        {
+            var peers = possible.Concat(result).Where(other =>
+                Math.Abs(other.Box.Top - cell.Box.Top) < cell.Box.Height * .15 &&
+                Math.Abs(other.Box.Width - cell.Box.Width) < cell.Box.Width * .15).ToList();
+            if (peers.Count < 2 && (cell.Error >= 16 || cell.Box.Width < 50)) continue;
+            if (result.Any(r => r.Box.Contains(cell.Box.X + cell.Box.Width / 2, cell.Box.Y + cell.Box.Height / 2))) continue;
+            result.Add(cell with { Name = "", Amount = Count(cell.Box) });
+        }
+        foreach (var cell in found.Where(c => c.Box.Width >= 50 && c.Error < 9 &&
+                     c.Name.Contains("Rune", StringComparison.Ordinal) && c.Amount == null).OrderBy(c => c.Error))
+        {
+            if (result.Any(r => r.Box.Contains(cell.Box.X + cell.Box.Width / 2, cell.Box.Y + cell.Box.Height / 2))) continue;
+            if (cell.Gap >= 1.9 && !cell.Name.Contains('|')) result.Add(cell);
+            else if (cell.Name.Contains("Rune of", StringComparison.Ordinal)) result.Add(cell with { Name = "" });
+        }
         return result;
     }
-    public static bool Reliable(Cell cell) => cell.Error < 22 && (cell.Gap >= 3 || cell.Amount != null && cell.Error < 16 && cell.Gap >= 1.5) && !cell.Name.Contains('|');
+    public static bool Reliable(Cell cell) => cell.Error < 22 && (cell.Gap >= 3 || cell.Amount != null && cell.Error < 16 && cell.Gap >= 1.5 ||
+        cell.Amount != null && cell.Name.StartsWith("Diluted Liquid ", StringComparison.Ordinal) && cell.Error < 11 && cell.Gap >= 1.25) && !cell.Name.Contains('|');
 }

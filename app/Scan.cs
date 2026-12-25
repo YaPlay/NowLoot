@@ -39,35 +39,37 @@ partial class Panel
             Present(target, spots);
             Draw();
             if (spots.Count != 0) ShowLabels(bounds, spots);
-            else if (!IsVisible || WindowState == WindowState.Minimized) Popup(notice);
+            else if (target != 2 && (!IsVisible || WindowState == WindowState.Minimized)) Popup(notice);
         }
-        catch (Exception e) { notice = e.Message; Draw(); Popup(e.Message); }
+        catch (Exception e) { notice = e.Message; Draw(); if (target != 2) Popup(e.Message); }
         finally { Opacity = s.Alpha; reading = false; }
     }
     bool ritualDetected, expeditionDetected, merchantDetected;
+    Dictionary<(int Row, int Col), (Cell Cell, double[] Shape)> observedRitualOffers = [];
+    List<Spot> ReadRitual(Vision vision, (double X, double Y, double Step) grid)
+    {
+        var cells = vision.ReadAltar(grid, observedRitualOffers);
+        var observed = new Dictionary<(int, int), (Cell, double[])>();
+        var spots = new List<Spot>();
+        foreach (var cell in cells)
+        {
+            var item = market.Find(cell.Name);
+            if (!cell.Approximate && item != null && cell.Box.Width < grid.Step && cell.Box.Height < grid.Step)
+            {
+                int row = (int)Math.Round((cell.Box.Y - grid.Y) / grid.Step);
+                int column = (int)Math.Round((cell.Box.X - grid.X) / grid.Step);
+                observed[(row, column)] = (cell, vision.OfferShape(cell.Box));
+            }
+            spots.Add(new(new(new(item?.Text ?? cell.Name, cell.Amount ?? 1), Icon: true,
+                CountKnown: cell.Amount != null, Approximate: cell.Approximate), cell.Box, false));
+        }
+        if (observed.Count > 0) observedRitualOffers = observed;
+        return spots;
+    }
     async Task<List<Spot>> Analyse(Bitmap frame, int target, bool ru)
     {
         var spots = new List<Spot>();
         ritualDetected = merchantDetected = false; expeditionDetected = target == 1;
-        if (target == 2)
-        {
-            var result = await Task.Run(() =>
-            {
-                var v = new Vision(frame);
-                return v.GoldGrid() is { } layout ? v.ReadAltar(layout) : null;
-            });
-            if (result is { Count: > 0 })
-            {
-                ritualDetected = true;
-                foreach (var c in result)
-                {
-                    var item = market.Find(c.Name);
-                    if (item == null) continue;
-                    spots.Add(new(new(new(item.Text, c.Amount ?? 1), Icon: true, CountKnown: c.Amount != null, Approximate: c.Approximate), c.Box, false));
-                }
-                if (spots.Count > 0) return spots;
-            }
-        }
         if (target == 1 || target == 2)
         {
             double factor = Math.Min(frame.Width < 750 ? 3 : frame.Width < 1500 ? 1.5 : 1, (double)Windows.Media.Ocr.OcrEngine.MaxImageDimension / Math.Max(frame.Width, frame.Height));
@@ -85,6 +87,23 @@ partial class Panel
             }
             var text = string.Join("\n", lines.Select(l => l.Text));
             expeditionDetected |= !ritualDetected && Regex.IsMatch(text, @"(?i)рунотворческ|rune\s*shape\s+combin|runesha[p]?e|(?:расплав|rune|flux|etcher|резец)[^\n]*\(\s*\d+\s*\)");
+            if (target == 2)
+            {
+                var altar = Vision.Altar(lines, factor);
+                var partial = altar == null ? Vision.AltarFromBalance(lines, factor) : null;
+                var ritual = await Task.Run(() =>
+                {
+                    var vision = new Vision(frame);
+                    var grid = altar is { } estimate ? vision.FitAltar(estimate) :
+                        (partial is { } seed ? vision.FitAltar(seed, requireVisibleSeams: true) : null) ?? vision.GoldGrid();
+                    return grid is { } layout ? ReadRitual(vision, layout) : null;
+                });
+                if (altar != null || ritual is { Count: > 0 })
+                {
+                    ritualDetected = true;
+                    return ritual ?? [];
+                }
+            }
             var recipes = RecipeRows(lines, factor);
             if (recipes.Count > 0)
             {
@@ -120,19 +139,9 @@ partial class Panel
                 spots.Add(new(new(p), new((int)(box.X / factor), (int)(box.Y / factor), (int)(box.Width / factor), (int)(box.Height / factor)), true));
             }
             if (spots.Count > 0 || (target == 1 && remnantLines.Length > 0)) return spots;
-            if (target == 2 && Vision.Altar(lines, factor) is { } grid)
-            {
-                var items = await Task.Run(() => new Vision(frame).AltarCells(grid));
-                foreach (var item in items)
-                {
-                    var reward = new Reward(new(item.Name, item.Amount ?? 1), Icon: true, CountKnown: item.Amount != null);
-                    spots.Add(new(reward, item.Box, false));
-                }
-                return spots;
-            }
         }
-        var cells = await Task.Run(() => new Vision(frame).Scan(Vision.Templates.Value));
-        foreach (var cell in cells.Where(c => market.Find(c.Name) != null).Take(140))
+        var cells = await Task.Run(() => new Vision(frame).Scan(Vision.StashTemplates.Value));
+        foreach (var cell in cells.Take(140))
         {
             var r = new Reward(new(cell.Name, cell.Amount ?? 1), Icon: true, CountKnown: cell.Amount != null);
             spots.Add(new(r, cell.Box, false));
@@ -175,7 +184,7 @@ partial class Panel
         var scale = VisualTreeHelper.GetDpi(win).DpiScaleX;
         bool ratio = tab == 2 && perThousand; var best = spots.Max(x => Logic.Score(market, x.Reward, ratio));
         string unit = Unit switch { "Exalted" => "ex", "Divine" => "div", "Chaos" => "c", _ => "vaal" };
-        void Label(string value, double x, double y, bool highlighted, double size, RectI? avoid = null)
+        void Label(string value, double x, double y, bool highlighted, double size, RectI? avoid = null, double? maxWidth = null)
         {
             var tag = new Border
             {
@@ -186,6 +195,13 @@ partial class Panel
                 Padding = new(4, 1, 4, 1),
                 Child = new TextBlock { Text = value, FontSize = size / scale, FontWeight = FontWeights.Bold, Foreground = B(highlighted ? Dark : Light) }
             };
+            if (maxWidth is double width)
+            {
+                tag.MaxWidth = width / scale;
+                var content = tag.Child;
+                tag.Child = null;
+                tag.Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = content };
+            }
             tag.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             if (avoid is RectI title)
             {
@@ -204,11 +220,9 @@ partial class Panel
             var price = Logic.Score(market, spot.Reward, ratio);
             var value = price / market.Rate(Unit);
             string txt = value == null ? L("Нет данных", "No data") : Brief(value) + " " + unit;
-            if (!spot.Reward.CountKnown && market.Price(spot.Reward.Pick) / market.Rate(Unit) is decimal each)
-                txt = Brief(each) + L("/шт", "/ea");
             if (spot.Reward.Approximate) txt = "≈" + txt;
             if (spot.Text) Label(txt, b.Right + 8, b.Y - 2, price != null && price == best, Math.Clamp(b.Height, 12, 20), b);
-            else if (!spot.Text) Label(txt, b.X, b.Bottom - Math.Clamp(b.Height * .32, 16, 24), price != null && price == best, Math.Clamp(b.Width * .18, 10, 13));
+            else if (!spot.Text) Label(txt, b.X, b.Bottom - Math.Clamp(b.Height * .32, 16, 24), price != null && price == best, Math.Clamp(b.Width * .18, 10, 13), maxWidth: b.Width);
         }
         var known = spots.Where(x => Logic.Score(market, x.Reward, ratio) != null).ToList(); if (ratio) unit += "/1k";
         var summary = tab == 5 ? L("Тайник · частичная сумма ", "Stash · partial total ") + Money(known.Count > 0 ? known.Sum(x => Known(x.Reward)) : null) :

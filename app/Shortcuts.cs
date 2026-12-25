@@ -36,26 +36,43 @@ partial class Panel
             var game = FindWindow(null, "Path of Exile 2");
             var area = game != 0 && GetForegroundWindow() == game
                 ? System.Windows.Forms.Screen.FromHandle(game).Bounds : Desktop.ScreenBounds;
-            var pointer = Desktop.Position;
             Opacity = 0;
             await Task.Delay(65);
             using var frame = Desktop.CaptureMonitor(area);
             Opacity = s.Alpha;
             var spots = await Analyse(frame, 2, s.Ru);
             if (spots.Count == 0 && !ritualDetected && !merchantDetected) spots = await Analyse(frame, 5, s.Ru);
-            if (spots.Count == 0) { Popup(L("Цена неизвестна", "Unknown price")); return; }
-            var focus = spots.OrderBy(x => Math.Abs(x.Box.X + area.X - pointer.X) + Math.Abs(x.Box.Y + area.Y - pointer.Y)).First();
-            var r = focus.Reward;
-            if (ritualDetected || expeditionDetected || merchantDetected || r.Pick.Tribute != null || spots.Count > 1)
+            if (Environment.GetEnvironmentVariable("NOWLOOT_SCAN_DIAGNOSTICS") is { Length: > 0 } diagnostics)
             {
-                tab = ritualDetected || spots.Any(x => x.Reward.Pick.Tribute != null) ? 2 : expeditionDetected ? 1 : spots.All(x => !x.Text) ? 5 : 1;
-                Present(tab, spots); Draw(); ShowLabels(area, spots); return;
+                try
+                {
+                    File.AppendAllText(diagnostics, $"{DateTimeOffset.Now:O} ritual={ritualDetected} spots={spots.Count} priced={spots.Count(x => Known(x.Reward) != null && market.Rate(Unit) != null)}{Environment.NewLine}");
+                    if (ritualDetected)
+                    {
+                        foreach (var spot in spots.Where(x => Known(x.Reward) == null || market.Rate(Unit) == null))
+                        {
+                            var reward = spot.Reward;
+                            var reason = reward.Pick.Name == "" ? "unrecognized" :
+                                market.Find(reward.Pick.Name) == null ? "not_in_catalog" :
+                                !reward.CountKnown ? "unknown_quantity" :
+                                market.Price(reward.Pick) == null ? "no_quote" :
+                                market.Rate(Unit) == null ? "no_conversion_rate" : "other";
+                            File.AppendAllText(diagnostics, $"  x={spot.Box.X} y={spot.Box.Y} reason={reason}{Environment.NewLine}");
+                        }
+                    }
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
-            else { tab = 0; pick = r.Pick; notice = ""; Draw(); }
-            var value = r.CountKnown ? Money(Known(r)) : Money(market.Price(r.Pick)) + L(" за шт.", " each");
-            Popup((r.Pick.Name == "" ? L("Неизвестный предмет", "Unknown item") : TitleOf(r.Pick.Name)) + " × " + (r.CountKnown ? r.Pick.Count.ToString() : "?"), value + " " + Unit + (r.Pick.Tribute is int t ? " · " + t + L(" дани", " Tribute") : ""));
+            if (spots.Count == 0) { notice = L("Цена неизвестна", "Unknown price"); Draw(); return; }
+            tab = ritualDetected || spots.Any(x => x.Reward.Pick.Tribute != null) ? 2 : expeditionDetected ? 1 : spots.All(x => !x.Text) ? 5 : 1;
+            s.Units[tab] = s.Units[0];
+            Present(tab, spots);
+            ShowLabels(area, spots);
+            tab = 0;
+            Draw();
         }
-        catch (Exception ex) { Popup(ex.Message); }
+        catch (Exception ex) { notice = ex.Message; Draw(); }
         finally { Opacity = s.Alpha; reading = false; }
     }
 }
